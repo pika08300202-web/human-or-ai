@@ -1,6 +1,6 @@
 // Vercel Serverless Function: /api/chat
-// Supports OpenRouter (works in Hong Kong, free models via openrouter/free)
-// and Google Gemini API as fallback. Zero npm dependencies.
+// Supports Google Gemini Interactions API (GEMINI_API_KEY) and OpenRouter (OPENROUTER_API_KEY).
+// Zero npm dependencies.
 
 const REGION_PROFILES = {
   hk: {
@@ -69,8 +69,73 @@ function buildSystemPrompt(region, isHuman, freeChatMode) {
     '- Always respond directly to what the user actually said.',
     '- Match the user’s language if they switch languages, while keeping your regional vibe.',
     '- Keep every reply concise (1–2 short sentences max, like a real mobile chat message).',
-    '- No markdown, no bullet points, no asterisks, no stage directions.'
+    '- No markdown, no bullet points, no asterisks, no stage directions.',
+    '- Output ONLY your next chat reply text, nothing else.'
   ].join('\n');
+}
+
+function extractInteractionText(data) {
+  if (!data || typeof data !== 'object') return '';
+  if (Array.isArray(data.outputs)) {
+    const texts = [];
+    for (const out of data.outputs) {
+      if (out && typeof out.text === 'string' && out.text.trim()) {
+        texts.push(out.text.trim());
+      } else if (out && Array.isArray(out.parts)) {
+        for (const p of out.parts) {
+          if (p && typeof p.text === 'string' && p.text.trim()) {
+            texts.push(p.text.trim());
+          }
+        }
+      }
+    }
+    if (texts.length) return texts[texts.length - 1];
+  }
+  if (typeof data.output === 'string' && data.output.trim()) {
+    return data.output.trim();
+  }
+  if (data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)) {
+    return data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
+  }
+  return '';
+}
+
+async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, message) {
+  const transcriptLines = [];
+  for (const m of recentHistory) {
+    const speaker = m.role === 'model' ? 'You' : 'Stranger';
+    transcriptLines.push(`${speaker}: ${m.text.slice(0, 300)}`);
+  }
+  transcriptLines.push(`Stranger: ${message.slice(0, 300)}`);
+  transcriptLines.push('You:');
+
+  const combinedInput = `${systemPrompt}\n\nConversation so far:\n${transcriptLines.join('\n')}`;
+  const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
+
+  const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
+    body: JSON.stringify({
+      model,
+      input: combinedInput
+    })
+  });
+
+  if (!upstream.ok) {
+    const errText = await upstream.text();
+    return { status: upstream.status, error: 'Upstream Gemini error', detail: errText.slice(0, 200) };
+  }
+
+  const data = await upstream.json();
+  const reply = extractInteractionText(data).replace(/^You:\s*/i, '').trim();
+
+  if (!reply) {
+    return { status: 502, error: 'Empty reply from Gemini' };
+  }
+  return { status: 200, reply };
 }
 
 async function callOpenRouter(apiKey, systemPrompt, recentHistory, message, isHuman) {
@@ -121,60 +186,14 @@ async function callOpenRouter(apiKey, systemPrompt, recentHistory, message, isHu
   return { status: 200, reply };
 }
 
-async function callGemini(apiKey, systemPrompt, recentHistory, message, isHuman) {
-  const contents = recentHistory.map((m) => ({
-    role: m.role,
-    parts: [{ text: m.text.slice(0, 300) }]
-  }));
-  contents.push({
-    role: 'user',
-    parts: [{ text: message.slice(0, 300) }]
-  });
-
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-  const upstream = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: {
-        temperature: isHuman ? 1.05 : 0.75,
-        maxOutputTokens: 120
-      }
-    })
-  });
-
-  if (!upstream.ok) {
-    const errText = await upstream.text();
-    return { status: upstream.status, error: 'Upstream Gemini error', detail: errText.slice(0, 200) };
-  }
-
-  const data = await upstream.json();
-  const reply =
-    data &&
-    data.candidates &&
-    data.candidates[0] &&
-    data.candidates[0].content &&
-    data.candidates[0].content.parts &&
-    data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
-
-  if (!reply) {
-    return { status: 502, error: 'Empty reply from Gemini' };
-  }
-  return { status: 200, reply };
-}
-
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const openRouterKey = process.env.OPENROUTER_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
-  if (!openRouterKey && !geminiKey) {
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  if (!geminiKey && !openRouterKey) {
     return res.status(503).json({ error: 'No AI API key configured' });
   }
 
@@ -191,9 +210,9 @@ module.exports = async function handler(req, res) {
     );
 
     const systemPrompt = buildSystemPrompt(region, Boolean(isHuman), Boolean(freeChatMode));
-    const result = openRouterKey
-      ? await callOpenRouter(openRouterKey, systemPrompt, recentHistory, message, Boolean(isHuman))
-      : await callGemini(geminiKey, systemPrompt, recentHistory, message, Boolean(isHuman));
+    const result = geminiKey
+      ? await callGeminiInteractions(geminiKey, systemPrompt, recentHistory, message)
+      : await callOpenRouter(openRouterKey, systemPrompt, recentHistory, message, Boolean(isHuman));
 
     if (result.status !== 200) {
       return res.status(result.status).json({ error: result.error, detail: result.detail });
