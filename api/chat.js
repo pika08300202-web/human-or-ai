@@ -112,17 +112,28 @@ async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, messa
   const combinedInput = `${systemPrompt}\n\nConversation so far:\n${transcriptLines.join('\n')}`;
   const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
 
-  const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey
-    },
-    body: JSON.stringify({
-      model,
-      input: combinedInput
-    })
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7500);
+
+  let upstream;
+  try {
+    upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        model,
+        input: combinedInput
+      }),
+      signal: controller.signal
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    return { status: 504, error: 'Upstream Gemini timeout' };
+  }
+  clearTimeout(timer);
 
   if (!upstream.ok) {
     const errText = await upstream.text();

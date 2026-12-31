@@ -1656,6 +1656,9 @@
           typingIndicator.classList.add('active');
           chatMessages.scrollTop = chatMessages.scrollHeight;
 
+          var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var fetchTimer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+
           fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1665,9 +1668,11 @@
               freeChatMode: state.freeChatMode,
               history: historySnapshot,
               message: text
-            })
+            }),
+            signal: controller ? controller.signal : undefined
           })
             .then(function (res) {
+              if (fetchTimer) clearTimeout(fetchTimer);
               if (!res.ok) throw new Error('API ' + res.status);
               return res.json();
             })
@@ -1681,6 +1686,7 @@
               scheduleReply(reply, remaining, true, currentSession);
             })
             .catch(function () {
+              if (fetchTimer) clearTimeout(fetchTimer);
               if (currentSession !== state.sessionId) return;
               var analysis = analyzeMessage(text);
               var reply = pickSmartReply(analysis);
