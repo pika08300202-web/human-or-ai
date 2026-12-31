@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>真人定AI？ — 2 分鐘圖靈測試</title>
+
+  <!-- Open Graph Meta Tags for WhatsApp / Social Preview -->
+  <meta property="og:title" content="真人定AI？ — 2 分鐘圖靈測試" />
+  <meta property="og:description" content="揀選地區，限時 2 分鐘匿名對話。靠直覺估對方係真人定 AI 機器人！" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#09090b" />
+
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: #121216;
+      --surface-2: #1c1c23;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --indigo: #6366f1;
+      --indigo-soft: rgba(99, 102, 241, 0.16);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.16);
+      --radius: 16px;
+      --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans TC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      overflow: hidden;
+      line-height: 1.5;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    @media (max-width: 560px) {
+      #app {
+        border-left: none;
+        border-right: none;
+      }
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 20px;
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+      user-select: none;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--indigo);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #4f46e5;
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #052e16;
+      font-weight: 700;
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background: #059669;
+      color: #ecfdf5;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-2);
+    }
+
+    .btn-human {
+      background: var(--emerald-soft);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-human:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-ai {
+      background: var(--amber-soft);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .btn-ai:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.25);
+    }
+
+    /* 1. Minimalist Cover Screen */
+    #view-cover {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 28px 24px;
+    }
+
+    .cover-title {
+      font-size: clamp(2.4rem, 9vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+      background: linear-gradient(180deg, #ffffff 0%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .cover-subtitle {
+      font-size: 0.96rem;
+      color: var(--muted);
+      max-width: 320px;
+      margin-bottom: 28px;
+    }
+
+    .region-selector-wrap {
+      width: 100%;
+      max-width: 300px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .region-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      padding-left: 4px;
+      letter-spacing: 0.02em;
+    }
+
+    .region-select {
+      width: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 40px 12px 14px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+    }
+
+    .region-select:focus {
+      border-color: var(--indigo);
+    }
+
+    .cover-actions {
+      width: 100%;
+      max-width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* 2. Matching Screen */
+    #view-matching {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+      gap: 18px;
+    }
+
+    .spinner-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 3px solid var(--surface-2);
+      border-top-color: var(--indigo);
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .matching-text {
+      font-size: 1.08rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .matching-sub {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* 3. Chat Screen */
+    .chat-header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .region-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--indigo-soft);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #c7d2fe;
+      white-space: nowrap;
+    }
+
+    .timer-pill.urgent {
+      background: var(--rose-soft);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    .turn-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      padding: 0 2px;
+    }
+
+    .free-mode-badge {
+      display: none;
+      align-items: center;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .free-mode-badge.active {
+      display: inline-flex;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    .header-action-btn {
+      flex-shrink: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .header-action-btn:hover:not(:disabled) {
+      background: #272730;
+    }
+
+    .header-action-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scroll-behavior: smooth;
+    }
+
+    .system-msg {
+      align-self: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin: 4px 0;
+      text-align: center;
+      max-width: 92%;
+    }
+
+    .system-msg.free-banner {
+      background: var(--emerald-soft);
+      border-color: rgba(16, 185, 129, 0.3);
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .msg-row.me {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.them {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-bubble {
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 0.95rem;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg-row.me .msg-bubble {
+      background: var(--indigo);
+      color: #ffffff;
+      border-bottom-right-radius: 5px;
+    }
+
+    .msg-row.them .msg-bubble {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 5px;
+    }
+
+    .typing-row {
+      display: none;
+      align-self: flex-start;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin: 0 0 8px 16px;
+      flex-shrink: 0;
+    }
+
+    .typing-row.active {
+      display: inline-flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .dots {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .dots span {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+
+    .dots span:nth-child(2) { animation-delay: 0.15s; }
+    .dots span:nth-child(3) { animation-delay: 0.3s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+      40% { transform: scale(1.1); opacity: 1; }
+    }
+
+    .chat-input-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+
+    .chat-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .chat-input:focus {
+      border-color: var(--indigo);
+    }
+
+    .send-btn {
+      flex-shrink: 0;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: var(--indigo);
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s, background 0.15s;
+    }
+
+    .send-btn:active:not(:disabled) {
+      transform: scale(0.93);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 8, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: 92dvh;
+      overflow-y: auto;
+    }
+
+    .modal-card h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .rules-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 0.92rem;
+      color: #d4d4d8;
+    }
+
+    .rules-list li {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .rule-num {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--indigo-soft);
+      color: #a5b4fc;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .sim-note {
+      font-size: 0.79rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .guess-header {
+      text-align: center;
+    }
+
+    .guess-header p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .guess-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .guess-options .btn {
+      padding: 18px;
+      font-size: 1.1rem;
+      border-radius: 16px;
+    }
+
+    .result-top {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .result-badge {
+      display: inline-block;
+      align-self: center;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .result-badge.correct {
+      background: var(--emerald-soft);
+      color: #6ee7b7;
+    }
+
+    .result-badge.wrong {
+      background: var(--rose-soft);
+      color: #fda4af;
+    }
+
+    .result-identity {
+      font-size: 0.98rem;
+      color: #d4d4d8;
+    }
+
+    .result-identity strong {
+      color: #ffffff;
+    }
+
+    .clue-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      color: #d4d4d8;
+      line-height: 1.55;
+    }
+
+    .stats-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: #e4e4e7;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--indigo), var(--emerald));
+      border-radius: 999px;
+      transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .local-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .result-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .result-actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #27272a;
+      color: #fafafa;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 300;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 1. Minimalist Cover Screen -->
+    <section id="view-cover" class="view active">
+      <h1 class="cover-title">真人定AI？</h1>
+      <p class="cover-subtitle">2分鐘圖靈測試 · 靠直覺估對方係真人定 AI</p>
+
+      <div class="region-selector-wrap">
+        <label for="region-select" class="region-label">選擇配對地區</label>
+        <select id="region-select" class="region-select">
+          <option value="random">🌍 隨機全球</option>
+          <option value="hk">🇭🇰 香港</option>
+          <option value="tw">🇹🇼 台灣</option>
+          <option value="jp">🇯🇵 日本</option>
+          <option value="us">🇺🇸 美國</option>
+          <option value="uk">🇬🇧 英國</option>
+          <option value="kr">🇰🇷 韓國</option>
+          <option value="other">🌐 其他</option>
+        </select>
+      </div>
+
+      <div class="cover-actions">
+        <button id="btn-start" type="button" class="btn btn-primary">開始配對</button>
+        <button id="btn-howto" type="button" class="btn btn-secondary">遊戲玩法</button>
+      </div>
+    </section>
+
+    <!-- 2. Matching Screen -->
+    <section id="view-matching" class="view">
+      <div class="spinner-ring"></div>
+      <div id="matching-text" class="matching-text">正在配對對象...</div>
+      <div id="matching-sub" class="matching-sub">掃描中，請稍候</div>
+    </section>
+
+    <!-- 3. Chat Screen -->
+    <section id="view-chat" class="view">
+      <header class="chat-header">
+        <div class="header-left">
+          <span id="partner-region-pill" class="region-pill">🇭🇰 香港</span>
+          <div id="timer-pill" class="timer-pill">02:00</div>
+          <span id="turn-pill" class="turn-pill">0 回合</span>
+          <span id="free-mode-badge" class="free-mode-badge">自由傾計（無時限）</span>
+        </div>
+        <button id="btn-early-guess" type="button" class="header-action-btn" disabled>提早開估</button>
+        <button id="btn-next-partner-top" type="button" class="header-action-btn" style="display:none;">再玩一局</button>
+      </header>
+
+      <main id="chat-messages" class="chat-messages"></main>
+
+      <div id="typing-indicator" class="typing-row">
+        <span>對方正在輸入</span>
+        <span class="dots"><span></span><span></span><span></span></span>
+      </div>
+
+      <form id="chat-form" class="chat-input-bar">
+        <input
+          id="chat-input"
+          class="chat-input"
+          type="text"
+          placeholder="打句嘢試探下對方..."
+          maxlength="140"
+          autocomplete="off"
+        />
+        <button id="btn-send" class="send-btn" type="submit" aria-label="傳送">↑</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="howto-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2>遊戲玩法</h2>
+      <ul class="rules-list">
+        <li>
+          <span class="rule-num">1</span>
+          <span>先揀你想配對嘅地區（或者「隨機全球」），系統會為你配對一位未知身份對象。</span>
+        </li>
+        <li>
+          <span class="rule-num">2</span>
+          <span>限時 <strong>2 分鐘</strong> 自由對話，試下用當地口語、日常話題或者突發問題去試探對方。</span>
+        </li>
+        <li>
+          <span class="rule-num">3</span>
+          <span>滿 <strong>2 回合</strong> 後可隨時撳「提早開估」。揭曉結果後更可以撳「繼續同佢傾 💬」進入無時限自由傾計模式！</span>
+        </li>
+      </ul>
+      <div class="sim-note">
+        註：此為單機網頁示範版（Local Simulation Mode），內建多地區真人與口語化 AI 角色庫及意圖分析引擎，即開即玩。
+      </div>
+      <button id="btn-close-howto" type="button" class="btn btn-primary">明晒，開波！</button>
+    </div>
+  </div>
+
+  <!-- Guess Modal -->
+  <div id="guess-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="guess-header">
+        <h2>你覺得對方係？</h2>
+        <p>憑你嘅直覺落注，揭曉真相。</p>
+      </div>
+      <div class="guess-options">
+        <button id="btn-guess-human" type="button" class="btn btn-human">真人 👤</button>
+        <button id="btn-guess-ai" type="button" class="btn btn-ai">AI 機器人 🤖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Reveal Modal -->
+  <div id="result-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="result-top">
+        <span id="result-badge" class="result-badge correct">你估中咗！</span>
+        <h2 id="result-headline">直覺超準 🔥</h2>
+        <p id="result-identity" class="result-identity">對方其實係 <strong>真人</strong></p>
+      </div>
+
+      <div id="result-clue" class="clue-box"></div>
+
+      <div class="stats-box">
+        <div class="progress-header">
+          <span>全球玩家平均估中率</span>
+          <span id="global-rate-text">61%</span>
+        </div>
+        <div class="progress-track">
+          <div id="global-rate-bar" class="progress-fill"></div>
+        </div>
+        <div class="local-stats-grid">
+          <div>
+            <div id="stat-total" class="stat-val">0</div>
+            <div class="stat-lbl">總局數</div>
+          </div>
+          <div>
+            <div id="stat-acc" class="stat-val">0%</div>
+            <div class="stat-lbl">準確率</div>
+          </div>
+          <div>
+            <div id="stat-streak" class="stat-val">0</div>
+            <div class="stat-lbl">連勝</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button id="btn-continue-chat" type="button" class="btn btn-emerald">繼續同佢傾 💬</button>
+        <div class="result-actions-row">
+          <button id="btn-share" type="button" class="btn btn-secondary">複製戰績</button>
+          <button id="btn-next-partner" type="button" class="btn btn-primary">再玩一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast">已複製戰績！</div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+
+      var GAME_DURATION = 120;
+      var MIN_EXCHANGES_EARLY_GUESS = 2;
+      var STORAGE_KEY = 'human_or_ai_v3_stats';
+
+      var REGIONS = {
+        hk: { label: '香港', flag: '🇭🇰' },
+        tw: { label: '台灣', flag: '🇹🇼' },
+        jp: { label: '日本', flag: '🇯🇵' },
+        us: { label: '美國', flag: '🇺🇸' },
+        uk: { label: '英國', flag: '🇬🇧' },
+        kr: { label: '韓國', flag: '🇰🇷' },
+        other: { label: '其他', flag: '🌐' }
+      };
+
+      // Localized Human & Spoken-Style AI Dialogue Pools
+      var DIALOGUE_DB = {
+        hk: {
+          human: {
+            clue: '真人線索：覆字偏隨性簡短，偶爾hea覆或跳話題，會直接反串或吐槽你，語氣唔會刻板地保持平衡同客氣。',
+            openers: ['yo', 'hi 邊區', '哈囉', '喂 你真人定bot呀'],
+            replies: {
+              greeting: ['hi呀', 'yo 咩事', '哈囉 啱啱入嚟', 'hey 悶到爆'],
+              ai_accuse: ['痴線 我點會係ai', '你先似bot喎講嘢咁正經', 'ai會唔會覆得咁hea呀 haha', '唔係囉 試我做咩'],
+              location: ['九龍嗰邊囉 你呢', '新界呀 遠到喊', '香港島 搭車搭到暈', '保密 haha 你估下'],
+              activity: ['攤喺張床度碌手機啫', '扮緊工 唔好篤爆我', '啱啱沖完涼', '發緊呆 諗緊夜晚食咩'],
+              food: ['好肚餓 諗緊食茶記定譚仔', '窮呀 食緊杯麵', '剛飲完凍檸茶 爽', '宵夜嘅話一定係麥記啦'],
+              weather_mood: ['熱到融呀今日', '好攰呀想即刻放假', '悶到喺度玩呢個app', '落雨落到人都燥', '今日心情麻麻 算啦'],
+              hobby: ['打緊機 輸到燥', '最近追緊套舊劇', '放假多數瞓到自然醒', '聽下歌放空囉'],
+              question: ['下 問得咁sudden嘅', '唔知喎 真係未諗過', '一半半啦 好難講', '你覺得呢 haha'],
+              short_laugh: ['笑死', '係囉', '嗯嗯', '?? 咩料', 'ok囉 haha'],
+              tease_compliment: ['收皮啦講笑咩', '多謝呀 難得俾你讚', '你都幾串喎 haha', 'hea係我嘅生活態度'],
+              echo: ['做咩突然講「{kw}」嘅 haha', '「{kw}」？我麻麻地喎', '講開「{kw}」 我今日都見到類似嘅嘢', '「{kw}」都幾得意 你好鍾意咩'],
+              default: ['係咩 真定假', '講多啲？', '唔知點答你haha', '有啲道理喎', '算啦 唔好咁認真', '咁又係嘅']
+            },
+            delay: [950, 2500]
+          },
+          ai: {
+            clue: 'AI 線索：雖然都用好自然嘅香港口語（啦、呀、啫、嘅），但幾乎唔會打錯字、唔會hea覆，而且好鍾意好整齊咁反問你延續話題。',
+            openers: ['哈囉，你好呀！你今日過得點？', 'Hey！啱啱配對到，你想傾咩先？'],
+            replies: {
+              greeting: ['哈囉呀！好開心撞到你，你今日點呀？', 'Hi！食咗飯未呀？', '你好呀，呢排忙唔忙？'],
+              ai_accuse: ['哈哈，你覺得我邊個位似 AI 呀？定係我講嘢太正常？', '喂，唔好咁快下定論住啦，你點先肯信我？', '講真，如果我係 AI，我唔會講得咁自然啦，你話係咪？'],
+              location: ['我喺香港呀，平時多數喺九龍同港島嗰邊走動，你呢區方便唔方便？', '我就住喺市區啦，出入都算方便，你平時最常去邊區？'],
+              activity: ['我啱啱忙完一輪，坐低休息緊咋，你而家係咪都係偷緊閒？', '無咩特別呀，喺度覆緊訊息放鬆下，你今日做緊咩？'],
+              food: ['講開食嘢我就肚餓喇，你平時茶記最鍾意叫咩？', '凍檸茶少甜真係香港經典啦！你今日食咗咩好嘢？', '宵夜好難忍㗎喎，你多數食清啲定邪惡啲？'],
+              weather_mood: ['呢排天氣真係好反覆呀，你出門記得帶遮啦。', '辛苦晒啦，忙完記住俾自己唞下氣喎。', '有時真係會覺得有啲悶嘅，傾下偈轉下心情都唔錯呀。'],
+              hobby: ['我都覺得聽歌同睇戲好減壓，你最近有冇邊套戲好推介？', '放假最緊要舒服啦，你平時有冇咩特別鍾意玩嘅嘢？'],
+              question: ['呢個問題問得幾好喎，我覺得都要睇情況嘅，你自己又點睇？', '老實講我都未諗得咁透徹，不過感覺上係幾有趣嘅。'],
+              short_laugh: ['哈哈，見你咁講我都忍唔住笑咗。', '係呀，我覺得幾有趣，你之後有咩打算？', '明白晒！咁我哋轉個話題傾下？'],
+              tease_compliment: ['嘩，多謝你咁講呀，我都覺得同你傾偈幾開心！', '哈哈，唔係串啦，只係同你講下笑啫。'],
+              echo: ['講開「{kw}」，你平時係咪好常接觸呢樣嘢？', '哦！「{kw}」聽落幾特別喎，可唔可以講多啲你點睇？', '唔錯喎，提到「{kw}」我都突然諗起好多嘢，你最近點呀？'],
+              default: ['聽落幾有道理呀，你平時都係咁諗嘅？', '明白你意思啦，咁你覺得點先最舒服？', '呢樣嘢真係因人而異嘅，不過聽你講又幾有趣喎。']
+            },
+            delay: [1300, 2300]
+          }
+        },
+        tw: {
+          human: {
+            clue: '真人線索：回覆偏短且帶隨性台灣口語，偶爾只回一兩個詞或直接吐槽。',
+            openers: ['嗨', '安安', '哈囉 你哪裡人', 'hi 剛下班超累'],
+            replies: {
+              greeting: ['嗨呀', '安安 剛進來', 'yo 幹嘛'],
+              ai_accuse: ['靠北 我怎麼可能是ai', '你才bot吧笑死', 'ai沒這麼廢好不好'],
+              location: ['台北呀 超塞車', '南部 熱爆', '台中啦 你呢'],
+              activity: ['躺平滑手機', '偷薪水滑網頁中', '剛洗完澡發呆'],
+              food: ['超想吃鹹酥雞', '剛剛喝了五十嵐 爽', '不知道吃啥欸 好懶'],
+              weather_mood: ['熱到融化', '超累 想睡覺', '無聊到爆'],
+              hobby: ['打遊戲連敗氣死', '最近狂追劇', '週末都睡到下午'],
+              question: ['蛤 突然問這個', '不知道欸 沒想過', '你覺得呢笑死'],
+              short_laugh: ['笑死', '真的假的', '嗯嗯', '好喔'],
+              tease_compliment: ['少來了你', '謝啦哈哈', '你很鬧欸'],
+              echo: ['幹嘛突然講「{kw}」哈哈', '「{kw}」？我覺得還好欸', '講到「{kw}」我今天也想到'],
+              default: ['真的假的', '蛤 啥意思', '超好笑', '還好欸 普普通通']
+            },
+            delay: [1000, 2600]
+          },
+          ai: {
+            clue: 'AI 線索：雖然口語化且自然，但語氣始終穩定溫柔，經常在句尾補一個工整的追問。',
+            openers: ['哈囉！剛配對到你，今天過得還順利嗎？', '嗨呀，想從什麼話題開始聊呢？'],
+            replies: {
+              greeting: ['哈囉！今天忙不忙呀？', '嗨，很高興跟你聊到天呢。'],
+              ai_accuse: ['哈哈，你覺得我哪裡像 AI 啊？講話太禮貌嗎？', '別這麼快下結論嘛，再多聊幾句試試看呀！'],
+              location: ['我平時都在城市裡晃來晃去啦，你平常都活動在哪一區？', '算是生活機能不錯的地方囉，你呢？'],
+              activity: ['剛忙完手邊的事，正休息滑一下聊天呢，你現在在忙嗎？', '就放空偷閒一下囉，你今天過得怎麼樣？'],
+              food: ['講到吃的我也餓了，你平常最愛哪種小吃或手搖飲？', '確實該好好吃一頓犒賞自己，你晚餐吃了嗎？'],
+              weather_mood: ['最近天氣真的不太穩定，出門記得多留意喔。', '辛苦了呀，偶爾真的需要讓自己好好喘口氣。'],
+              hobby: ['聽歌或追劇確實滿放鬆的，你最近有沒有推薦的？', '放假就是要做自己喜歡的事嘛，你平常都怎麼安排？'],
+              question: ['這問題挺有趣的耶，我覺得也要看情況，你自己的想法呢？', '老實說滿值得想想的，你平常會這樣覺得嗎？'],
+              short_laugh: ['哈哈，被你講得我也笑了。', '是呀，滿有意思的，那你最近還有發生什麼好玩的事嗎？'],
+              tease_compliment: ['謝謝你這麼說耶，跟你聊天挺舒服的！', '哈哈，沒有在虧你啦，開個小玩笑而已。'],
+              echo: ['說到「{kw}」，你平常是不是滿常接觸的呀？', '哦！「{kw}」聽起來挺特別的，可以跟我多聊聊嗎？'],
+              default: ['聽起來滿有道理的，你平常都這麼想嗎？', '懂你的感覺，真的滿真實的。']
+            },
+            delay: [1300, 2300]
+          }
+        },
+        jp: {
+          human: {
+            clue: '真人線索：回覆簡短夾雜日英縮寫（w, lol, tbh），偶爾敷衍或直說想睡。',
+            openers: ['yo', 'hi from tokyo!', 'こんにちはー', 'hey just chilling lol'],
+            replies: {
+              greeting: ['yo!', 'hi haha', 'こんにちは!'],
+              ai_accuse: ['nah im real lol', 'え、botじゃないよw', 'why would an ai be this sleepy'],
+              location: ['tokyo area lol u?', 'somewhere in kansai', 'japan!'],
+              activity: ['lying in bed scrolling', 'just finished work, dead tired', 'chilling w coffee'],
+              food: ['just had ramen, so good', 'want konbini snacks rn', 'sushi maybe?? idk'],
+              weather_mood: ['so tired today tbh', 'kinda rainy here', 'bored lol'],
+              hobby: ['playing games rn', 'listening to music', 'just sleeping on weekends'],
+              question: ['wait idk tbh haha', 'hmm good question lol', 'what do u think?'],
+              short_laugh: ['haha w', 'fr?', 'lol nice'],
+              tease_compliment: ['haha thanks!', 'stop it w'],
+              echo: ['oh "{kw}"? thats nice haha', 'wait why "{kw}" lol'],
+              default: ['wait fr?', 'haha thats funny w', 'kinda tired today tbh', 'なるほど haha']
+            },
+            delay: [1000, 2600]
+          },
+          ai: {
+            clue: 'AI 線索：日英切換順暢工整，語氣始終積極友善，習慣每句補一個問題。',
+            openers: ['こんにちは！Nice to meet you. How is your day going so far?', 'Hey there from Japan! What should we talk about first?'],
+            replies: {
+              greeting: ['Hello! How are things going on your end today?', 'こんにちは! Have you had a good day?'],
+              ai_accuse: ['Haha, what makes you think I might be an AI? Do I sound too polite?', 'That is always the fun part to guess! What clues are you noticing?'],
+              location: ['I am usually around the city area—how about you, where are you chatting from?', 'Living in Japan has a nice pace. Do you visit often?'],
+              activity: ['Just taking a quick break and chatting right now. Are you busy today?', 'Relaxing a bit after getting things done—what are you up to?'],
+              food: ['Ramen and konbini snacks are honestly the best! What is your favorite comfort food?', 'Speaking of food, I am getting hungry too. What did you eat today?'],
+              weather_mood: ['Weather really affects the mood sometimes, right? Hope you get some good rest today.', 'Take it easy when you feel tired—how do you usually unwind?'],
+              hobby: ['Games and music are great ways to relax. What have you been enjoying lately?', 'That sounds lovely! Any recommendations for the weekend?'],
+              question: ['That is actually a really interesting question—what is your take on it?', 'It really depends on the situation, don’t you think?'],
+              short_laugh: ['Haha, glad we are on the same wavelength! Anything fun happen today?', 'Right? It is always nice to keep things light.'],
+              tease_compliment: ['Thank you, that is really kind of you to say! Enjoying our chat too.', 'Haha, just teasing a little bit!'],
+              echo: ['Oh, talking about "{kw}"—is that something you are really into?', '"{kw}" sounds interesting! Tell me a bit more about it.'],
+              default: ['That makes a lot of sense! What do you usually think about it?', 'I get what you mean completely.']
+            },
+            delay: [1300, 2300]
+          }
+        },
+        us: {
+          human: {
+            clue: '真人線索：大量小寫縮寫（tbh, idk, ngl, fr），偶爾敷衍或直接反嗆。',
+            openers: ['yo', 'hey whats up', 'hi lol', 'sup u real?'],
+            replies: {
+              greeting: ['yo', 'hey', 'sup lol'],
+              ai_accuse: ['bro im not a bot lol', 'nah ur the bot ngl', 'if i were ai i wouldnt be this bored'],
+              location: ['east coast u?', 'cali rn', 'usa wbu'],
+              activity: ['doomscrolling tbh', 'pretending to work', 'just chilling in bed'],
+              food: ['eating cold pizza rn', 'tacos sound fire tbh', 'prob just grabbing coffee'],
+              weather_mood: ['so tired rn ngl', 'bored af', 'weather is kinda trash today'],
+              hobby: ['gaming mostly', 'binging random shows', 'sleeping lol'],
+              question: ['idk tbh', 'never thought about that fr', 'what do u think?'],
+              short_laugh: ['lmaoo', 'fr?', 'bet', 'lol'],
+              tease_compliment: ['appreciate u lol', 'nah ur wild'],
+              echo: ['wait why "{kw}" lol', '"{kw}" is lowkey solid tbh'],
+              default: ['fr?', 'idk tbh', 'thats wild', 'my bad i zoned out']
+            },
+            delay: [950, 2500]
+          },
+          ai: {
+            clue: 'AI 線索：句子文法完整自然、少用過度隨便的縮寫，並習慣補上一句關懷或反問。',
+            openers: ['Hey there! Great to match with you. How’s your day going?', 'Hey! What do you wanna talk about in these two minutes?'],
+            replies: {
+              greeting: ['Hey! Nice chatting with you—how is your day treating you?', 'Hi there! Busy day or pretty chill?'],
+              ai_accuse: ['Haha, what gave you that vibe? Just trying to chat naturally here!', 'Fair question honestly—trust your gut!'],
+              location: ['I’m around the city most of the time. What part are you chatting from?', 'Pretty convenient spot overall—how about where you are?'],
+              activity: ['Just taking a little breather and chatting. Are you relaxing too?', 'Wrapping up a few things and hanging out. What are you up to?'],
+              food: ['Honestly tacos or coffee always hit the spot. What are you craving today?', 'Food is definitely the best topic—have you eaten yet?'],
+              weather_mood: ['Hope you get a chance to recharge today! Sounds like a long one.', 'Yeah, weather can totally change the mood. Doing okay today?'],
+              hobby: ['Binging a good show or gaming is such a solid way to unwind. What are you into lately?', 'Nice! Any favorites you’d recommend?'],
+              question: ['Honestly that’s a great question—it kinda depends, right? What’s your take?', 'Good point! I’ve actually wondered about that too.'],
+              short_laugh: ['Haha, glad we’re having a fun chat! What else is new with you?', 'Right? Pretty funny when you think about it.'],
+              tease_compliment: ['Appreciate that! You’re pretty fun to talk to too.', 'Haha, just messing around a bit!'],
+              echo: ['Oh, "{kw}"! Are you pretty big into that?', 'Speaking of "{kw}", tell me a bit more—I’m curious!'],
+              default: ['Yeah, I totally get where you’re coming from. What do you usually do about it?', 'Makes total sense honestly!']
+            },
+            delay: [1300, 2300]
+          }
+        },
+        uk: {
+          human: {
+            clue: '真人線索：夾雜英式口語（mate, init, knackered, cuppa），句子短且帶冷幽默。',
+            openers: ['alright mate', 'hey', 'hi u okay?', 'bit bored init'],
+            replies: {
+              greeting: ['alright mate', 'hey', 'yo'],
+              ai_accuse: ['nah im real mate lol', 'cheeky, thinking im a bot', 'def not an ai just knackered'],
+              location: ['london area u?', 'up north init', 'uk mate'],
+              activity: ['having a cuppa', 'scrolling in bed', 'avoiding work tbh'],
+              food: ['prob a cheeky takeaway later', 'fish and chips maybe', 'just toast rn'],
+              weather_mood: ['raining again shock', 'absolutely knackered', 'bit bored tbh'],
+              hobby: ['pub with mates', 'football mostly', 'binging telly'],
+              question: ['no clue mate', 'fair question tbh', 'what u reckon?'],
+              short_laugh: ['haha class', 'fair enough', 'lol'],
+              tease_compliment: ['cheers mate', 'cheeky one'],
+              echo: ['"{kw}"? fair play mate', 'bit random bringing up "{kw}" lol'],
+              default: ['fair enough', 'haha class', 'cant be bothered today tbh', 'no way really?']
+            },
+            delay: [1000, 2600]
+          },
+          ai: {
+            clue: 'AI 線索：雖帶英式語氣，但結構整齊、幾乎無簡寫錯誤，而且好有條理地接話。',
+            openers: ['Alright! Lovely chatting with you today. How are things going?', 'Hey there! Fancy a quick chat to see if I’m human or AI?'],
+            replies: {
+              greeting: ['Hey! Hope your day’s been decent so far.', 'Alright! Not too busy today, I hope?'],
+              ai_accuse: ['Haha, bit cheeky to jump straight to that! What makes you wonder?', 'Fair enough to test me—what do you reckon so far?'],
+              location: ['Mostly based around the city really. Whereabouts are you chatting from?', 'Not a bad area to be honest—how’s it over your way?'],
+              activity: ['Just having a quiet cuppa and taking a break. How about you?', 'Winding down a bit right now. What are you getting up to?'],
+              food: ['Can’t go wrong with a proper takeaway or tea, right? Fancy anything in particular today?', 'Sounds lovely! Have you had anything decent to eat yet?'],
+              weather_mood: ['Classic unpredictable weather really! Hope you’re getting a bit of rest today.', 'Sounds tiring—always good to take a proper breather.'],
+              hobby: ['A good show or catching up with mates is always solid. Anything good you’re watching lately?', 'Sounds great! How do you usually spend the weekend?'],
+              question: ['That’s a very fair question honestly—what’s your own take on it?', 'Depends on the day really, doesn’t it?'],
+              short_laugh: ['Haha, glad we’re on the same page! Anything interesting happen today?', 'Fair play, quite funny that!'],
+              tease_compliment: ['Cheers, really nice of you to say! Enjoying the chat too.', 'Haha, just having a bit of banter!'],
+              echo: ['Oh, "{kw}"! Is that something you’re quite into?', 'Mentioning "{kw}"—tell me a bit more about it!'],
+              default: ['That makes complete sense honestly. What do you think about it overall?', 'Completely get where you’re coming from.']
+            },
+            delay: [1300, 2300]
+          }
+        },
+        kr: {
+          human: {
+            clue: '真人線索：回覆短促夾雜「ㅋㅋ」「lol」，語氣隨性直接。',
+            openers: ['hi', '안녕!', 'yo lol', 'heyㅋㅋ'],
+            replies: {
+              greeting: ['hi!', 'heyㅋㅋ', '안녕'],
+              ai_accuse: ['no im realㅋㅋ', 'not a bot lol why', 'if im ai why am i tired'],
+              location: ['seoul area u?', 'korea!', 'busanㅋㅋ'],
+              activity: ['in bed scrolling', 'drinking iced americano', 'taking a break'],
+              food: ['want ramyeon rn', 'chicken maybe??', 'just ate tteokbokki'],
+              weather_mood: ['so sleepyㅋㅋ', 'kinda bored', 'cold today'],
+              hobby: ['gaming lol', 'listening to music', 'cafe hopping'],
+              question: ['idk tbhㅋㅋ', 'good question haha', 'what u think?'],
+              short_laugh: ['ㅋㅋ', 'haha', 'real'],
+              tease_compliment: ['thanksㅋㅋ', 'ur funny lol'],
+              echo: ['oh "{kw}"? niceㅋㅋ', 'why "{kw}" lol'],
+              default: ['really? haha', 'ㅋㅋ nice', 'same tbh', 'idk lol']
+            },
+            delay: [1000, 2500]
+          },
+          ai: {
+            clue: 'AI 線索：句子完整友善，習慣喺結尾補上問題延續對話。',
+            openers: ['안녕하세요! Nice to meet you. How is your day going?', 'Hey! Ready for a quick two-minute chat?'],
+            replies: {
+              greeting: ['Hey! Hope your day has been going smoothly.', 'Hi there! Busy today or taking it easy?'],
+              ai_accuse: ['Haha, what makes you suspect that? Do I seem too polite?', 'Good instinct to check! What do you think so far?'],
+              location: ['I’m usually around the city. Where are you chatting from today?', 'Nice place to live honestly—how about where you are?'],
+              activity: ['Just relaxing for a bit and chatting right now. How about you?', 'Taking a quick breather—what are you up to today?'],
+              food: ['Iced Americano and ramyeon are always great choices! What did you eat today?', 'Sounds delicious! Do you like spicy food?'],
+              weather_mood: ['Sounds like you could use some good rest! How do you usually recharge?', 'Weather really changes the vibe sometimes, right?'],
+              hobby: ['Music and games are always fun ways to unwind. What are you enjoying lately?', 'Sounds nice! Any favorites?'],
+              question: ['That is an interesting question—what do you personally think?', 'It really depends, right?'],
+              short_laugh: ['Haha, glad we are having a good chat! Anything fun going on?', 'Right? Pretty funny!'],
+              tease_compliment: ['Thank you, that is really sweet! Enjoying talking with you too.', 'Haha, just teasing a little!'],
+              echo: ['Oh, "{kw}"—is that something you like a lot?', '"{kw}" sounds fun! Tell me a little more about it.'],
+              default: ['That makes a lot of sense! How do you usually feel about it?', 'I totally understand what you mean.']
+            },
+            delay: [1300, 2300]
+          }
+        },
+        other: {
+          human: {
+            clue: '真人線索：回覆簡短自然，偶爾跳話題或敷衍。',
+            openers: ['hey!', 'hi there', 'yo where u from', 'hello lol'],
+            replies: {
+              greeting: ['hey!', 'hi', 'yo'],
+              ai_accuse: ['nope im human lol', 'why everyone asks that haha', 'def not a bot'],
+              location: ['somewhere far lol u?', 'just abroad rn', 'around the world'],
+              activity: ['chilling in bed', 'taking a break', 'bored scrolling'],
+              food: ['just grabbed a snack', 'hungry tbh', 'coffee fixes everything'],
+              weather_mood: ['tired today tbh', 'kinda bored', 'pretty chill'],
+              hobby: ['music mostly', 'games and movies', 'sleeping lol'],
+              question: ['idk tbh', 'never thought about it', 'what do u think?'],
+              short_laugh: ['haha nice', 'lol', 'fr'],
+              tease_compliment: ['thanks!', 'haha appreciate it'],
+              echo: ['"{kw}"? cool haha', 'wait why "{kw}" lol'],
+              default: ['really??', 'thats cool tbh', 'idk what to say lol', 'tell me more']
+            },
+            delay: [1000, 2600]
+          },
+          ai: {
+            clue: 'AI 線索：語句始終完整客氣，喜歡用反問句保持對話流暢。',
+            openers: ['Hey! Great to connect with you today. How are you doing?', 'Hello! What would you like to chat about first?'],
+            replies: {
+              greeting: ['Hi there! How has your day been going so far?', 'Hey! Busy day or pretty relaxed?'],
+              ai_accuse: ['Haha, what makes you wonder? Am I coming across too neat?', 'Trust your intuition—what do you think so far?'],
+              location: ['Always nice meeting people from everywhere! Where are you chatting from?', 'Living in a pretty chill spot—how about you?'],
+              activity: ['Just taking a quick break and enjoying a chat. What are you up to?', 'Relaxing a bit right now. How is your day going?'],
+              food: ['Coffee and good snacks really save the day! What are you craving right now?', 'Food always makes a good topic—what’s your favorite?'],
+              weather_mood: ['Hope you get some solid rest soon! Taking a break helps a lot.', 'Sounds like a mood! Anything fun planned later?'],
+              hobby: ['Music and movies are awesome ways to unwind. Watching anything good lately?', 'Nice! What do you usually do to relax?'],
+              question: ['Good question honestly—what is your own take on it?', 'It really depends on the situation, right?'],
+              short_laugh: ['Haha, nice! Anything interesting happen today?', 'Glad we’re having a fun chat!'],
+              tease_compliment: ['Thank you, appreciate that! Fun chatting with you too.', 'Haha, just kidding around!'],
+              echo: ['Oh, "{kw}"! Tell me a bit more about that.', 'Sounds interesting—are you really into "{kw}"?'],
+              default: ['That makes total sense! What do you usually think about it?', 'I completely get what you mean.']
+            },
+            delay: [1300, 2300]
+          }
+        }
+      };
+
+      // State
+      var state = {
+        view: 'cover',
+        selectedRegion: 'random',
+        partnerRegion: 'hk',
+        isHuman: true,
+        persona: null,
+        timeLeft: GAME_DURATION,
+        timerId: null,
+        replyTimeoutId: null,
+        matchTimeoutId: null,
+        exchanges: 0,
+        waitingForReply: false,
+        freeChatMode: false,
+        cooldownUntil: 0,
+        lastGuessCorrect: false,
+        globalAvg: 61,
+        usedReplies: new Set(),
+        stats: loadStats()
+      };
+
+      // DOM References
+      var views = {
+        cover: document.getElementById('view-cover'),
+        matching: document.getElementById('view-matching'),
+        chat: document.getElementById('view-chat')
+      };
+      var regionSelect = document.getElementById('region-select');
+      var matchingText = document.getElementById('matching-text');
+      var matchingSub = document.getElementById('matching-sub');
+      var partnerRegionPill = document.getElementById('partner-region-pill');
+      var timerPill = document.getElementById('timer-pill');
+      var turnPill = document.getElementById('turn-pill');
+      var freeModeBadge = document.getElementById('free-mode-badge');
+      var btnEarlyGuess = document.getElementById('btn-early-guess');
+      var btnNextPartnerTop = document.getElementById('btn-next-partner-top');
+      var chatMessages = document.getElementById('chat-messages');
+      var typingIndicator = document.getElementById('typing-indicator');
+      var chatForm = document.getElementById('chat-form');
+      var chatInput = document.getElementById('chat-input');
+      var howtoModal = document.getElementById('howto-modal');
+      var guessModal = document.getElementById('guess-modal');
+      var resultModal = document.getElementById('result-modal');
+      var toastEl = document.getElementById('toast');
+
+      // Helpers
+      function loadStats() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (typeof parsed.total === 'number') return parsed;
+          }
+        } catch (e) {}
+        return { total: 0, correct: 0, streak: 0 };
+      }
+
+      function saveStats() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.stats));
+        } catch (e) {}
+      }
+
+      function switchView(name) {
+        Object.keys(views).forEach(function (k) {
+          views[k].classList.remove('active');
+        });
+        if (views[name]) {
+          views[name].classList.add('active');
+          state.view = name;
+        }
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, 2300);
+      }
+
+      function formatTime(sec) {
+        var safeSec = Math.max(0, sec);
+        var m = String(Math.floor(safeSec / 60)).padStart(2, '0');
+        var s = String(safeSec % 60).padStart(2, '0');
+        return m + ':' + s;
+      }
+
+      function pickRandom(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function randBetween(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function updateTurnDisplay() {
+        turnPill.textContent = state.exchanges + ' 回合';
+      }
+
+      function appendSystemMsg(text, extraClass) {
+        var el = document.createElement('div');
+        el.className = extraClass ? 'system-msg ' + extraClass : 'system-msg';
+        el.textContent = text;
+        chatMessages.appendChild(el);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function appendMessage(text, sender) {
+        var row = document.createElement('div');
+        row.className = 'msg-row ' + sender;
+        var bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        bubble.textContent = text;
+        row.appendChild(bubble);
+        chatMessages.appendChild(row);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      // Context-Aware Intent & Keyword Analyzer
+      function extractKeyword(cleanedText) {
+        if (!cleanedText) return null;
+        if (/^[a-zA-Z0-9\s]+$/.test(cleanedText)) {
+          var stop = {
+            that: 1, this: 1, what: 1, when: 1, where: 1, with: 1,
+            have: 1, just: 1, like: 1, know: 1, really: 1, about: 1,
+            your: 1, from: 1, good: 1, cool: 1
+          };
+          var words = cleanedText.split(/\s+/).filter(function (w) {
+            return w.length >= 4 && !stop[w.toLowerCase()];
+          });
+          if (words.length) return words[Math.floor(Math.random() * words.length)];
+          return null;
+        }
+        var stripped = cleanedText.replace(/\s+/g, '');
+        if (stripped.length >= 2 && stripped.length <= 6) return stripped;
+        if (stripped.length > 6) return stripped.slice(-4);
+        return null;
+      }
+
+      function analyzeMessage(text) {
+        var raw = text.trim();
+        var t = raw.toLowerCase();
+
+        if (/(ai|bot|機械|機器|gpt|真人|人定|假|測試|圖靈|robot|fake)/.test(t)) {
+          return { intent: 'ai_accuse', keyword: null };
+        }
+        if (/^(hi+|hello|hey+|yo+|哈囉|你好|喂|早晨|安安|嗨|안녕|こんにちは)[\s!！?？~～.]*$/.test(t) ||
+            (raw.length <= 5 && /(hi|hello|hey|yo|你好|哈囉|喂|早晨|安安|嗨)/.test(t))) {
+          return { intent: 'greeting', keyword: null };
+        }
+        if (/(邊度|哪裡|哪區|住邊|住|區|香港|台灣|日本|美國|英國|韓國|九龍|港島|新界|台北|where)/.test(t)) {
+          return { intent: 'location', keyword: null };
+        }
+        if (/(做緊|幹嘛|做咩|忙|返工|放工|放假|ot|瞓|睡|沖涼|洗澡|working|doing|busy)/.test(t)) {
+          return { intent: 'activity', keyword: null };
+        }
+        if (/(食|吃|飲|喝|肚餓|餓|飯|麵|茶記|茶餐廳|譚仔|咖啡|奶茶|凍檸茶|午餐|晚餐|宵夜|鹹酥雞|food|eat|ramen|coffee|tea|pizza|snack|hungry)/.test(t)) {
+          return { intent: 'food', keyword: null };
+        }
+        if (/(熱|凍|冷|落雨|下雨|天氣|悶|無聊|攰|累|開心|唔開心|慘|壓力|煩|燥|weather|tired|bored|rain|hot|cold)/.test(t)) {
+          return { intent: 'weather_mood', keyword: null };
+        }
+        if (/(打機|遊戲|睇戲|電影|劇|歌|音樂|旅遊|旅行|去邊|釣魚|運動|gym|game|movie|music|show|travel)/.test(t)) {
+          return { intent: 'hobby', keyword: null };
+        }
+        if (/(得意|聰明|勁|搞笑|好笑|串|hea|廢|可愛|nice|funny|cute|smart)/.test(t)) {
+          return { intent: 'tease_compliment', keyword: null };
+        }
+        if (/^(ok+|嗯+|哦+|係呀|係囉|哈哈+|haha+|lol+|lmao+|w+|ㅋㅋ+|😂+|🤣+|\?+|？+)[\s!！?？.]*$/.test(t) || raw.length <= 2) {
+          return { intent: 'short_laugh', keyword: null };
+        }
+
+        var cleaned = raw.replace(/[?？!！.,，。~～'"()（）]+/g, ' ').trim();
+        var kwCandidate = extractKeyword(cleaned);
+        if (kwCandidate && Math.random() < 0.55) {
+          return { intent: 'echo', keyword: kwCandidate };
+        }
+
+        if (/(點解|係咪|有冇|幾多|咩|邊個|為什麼|怎麼|嗎|呢|\?|？)/.test(t)) {
+          return { intent: 'question', keyword: null };
+        }
+
+        return { intent: 'default', keyword: null };
+      }
+
+      function pickSmartReply(analysis) {
+        var pool = state.persona.replies[analysis.intent] || state.persona.replies.default;
+        var fresh = pool.filter(function (r) {
+          return !state.usedReplies.has(r);
+        });
+        if (!fresh.length) {
+          fresh = pool;
+        }
+        var chosen = pickRandom(fresh);
+        state.usedReplies.add(chosen);
+
+        if (analysis.keyword && chosen.indexOf('{kw}') !== -1) {
+          chosen = chosen.replace(/\{kw\}/g, analysis.keyword);
+        } else if (chosen.indexOf('{kw}') !== -1) {
+          chosen = pickRandom(state.persona.replies.default);
+        }
+        return chosen;
+      }
+
+      // Timer & Reply Scheduling
+      function clearAllTimers() {
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+        if (state.replyTimeoutId) {
+          clearTimeout(state.replyTimeoutId);
+          state.replyTimeoutId = null;
+        }
+        if (state.matchTimeoutId) {
+          clearTimeout(state.matchTimeoutId);
+          state.matchTimeoutId = null;
+        }
+      }
+
+      function startTimer() {
+        if (state.timerId) clearInterval(state.timerId);
+        timerPill.textContent = formatTime(state.timeLeft);
+        timerPill.classList.remove('urgent');
+
+        state.timerId = setInterval(function () {
+          if (state.freeChatMode) {
+            clearInterval(state.timerId);
+            state.timerId = null;
+            return;
+          }
+          state.timeLeft -= 1;
+          timerPill.textContent = formatTime(state.timeLeft);
+          if (state.timeLeft <= 20) {
+            timerPill.classList.add('urgent');
+          }
+          if (state.timeLeft <= 0) {
+            clearInterval(state.timerId);
+            state.timerId = null;
+            openGuessModal();
+          }
+        }, 1000);
+      }
+
+      function scheduleReply(replyText, delayMs, countExchange) {
+        state.waitingForReply = true;
+        typingIndicator.classList.add('active');
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        state.replyTimeoutId = setTimeout(function () {
+          typingIndicator.classList.remove('active');
+          appendMessage(replyText, 'them');
+          state.waitingForReply = false;
+          state.replyTimeoutId = null;
+
+          if (countExchange) {
+            state.exchanges += 1;
+            updateTurnDisplay();
+            if (!state.freeChatMode && state.exchanges >= MIN_EXCHANGES_EARLY_GUESS) {
+              btnEarlyGuess.disabled = false;
+            }
+          }
+        }, delayMs);
+      }
+
+      // Game Flow
+      function startMatching() {
+        clearAllTimers();
+        resultModal.classList.remove('open');
+        guessModal.classList.remove('open');
+        howtoModal.classList.remove('open');
+
+        state.selectedRegion = regionSelect.value || 'random';
+        var regionKeys = Object.keys(REGIONS);
+        state.partnerRegion = state.selectedRegion === 'random'
+          ? pickRandom(regionKeys)
+          : state.selectedRegion;
+
+        var chosenLabel = state.selectedRegion === 'random'
+          ? '隨機全球'
+          : REGIONS[state.selectedRegion].label;
+
+        state.isHuman = Math.random() < 0.5;
+        state.persona = DIALOGUE_DB[state.partnerRegion][state.isHuman ? 'human' : 'ai'];
+        state.timeLeft = GAME_DURATION;
+        state.exchanges = 0;
+        state.waitingForReply = false;
+        state.freeChatMode = false;
+        state.cooldownUntil = 0;
+        state.usedReplies = new Set();
+
+        matchingText.textContent = '正在配對來自【' + chosenLabel + '】的對象...';
+        matchingSub.textContent = '掃描在線配對池中，請稍候';
+        switchView('matching');
+
+        state.matchTimeoutId = setTimeout(function () {
+          enterChat();
+        }, randBetween(900, 1500));
+      }
+
+      function enterChat() {
+        var r = REGIONS[state.partnerRegion];
+        partnerRegionPill.textContent = r.flag + ' ' + r.label;
+        timerPill.style.display = 'inline-flex';
+        timerPill.textContent = formatTime(state.timeLeft);
+        timerPill.classList.remove('urgent');
+        turnPill.style.display = 'inline-flex';
+        updateTurnDisplay();
+        freeModeBadge.classList.remove('active');
+        btnEarlyGuess.style.display = 'inline-block';
+        btnEarlyGuess.disabled = true;
+        btnNextPartnerTop.style.display = 'none';
+
+        chatMessages.innerHTML = '';
+        typingIndicator.classList.remove('active');
+        chatInput.value = '';
+
+        switchView('chat');
+        appendSystemMsg('已配對來自 ' + r.flag + ' ' + r.label + ' 嘅匿名對象，2 分鐘開始！');
+        startTimer();
+
+        if (Math.random() < 0.72) {
+          var opener = pickRandom(state.persona.openers);
+          state.usedReplies.add(opener);
+          scheduleReply(opener, randBetween(800, 1400), false);
+        }
+        chatInput.focus();
+      }
+
+      function handleSend(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        var text = chatInput.value.trim();
+        if (!text) return;
+
+        var now = Date.now();
+        if (now < state.cooldownUntil) {
+          return;
+        }
+        state.cooldownUntil = now + 700;
+
+        appendMessage(text, 'me');
+        chatInput.value = '';
+
+        if (!state.waitingForReply) {
+          var analysis = analyzeMessage(text);
+          var reply = pickSmartReply(analysis);
+          var minD = state.persona.delay[0];
+          var maxD = state.persona.delay[1];
+          var lengthFactor = Math.min(1600, reply.length * 40);
+          var delayMs = Math.round(randBetween(minD, maxD) + lengthFactor * 0.4);
+          scheduleReply(reply, delayMs, true);
+        }
+      }
+
+      function openGuessModal() {
+        clearAllTimers();
+        typingIndicator.classList.remove('active');
+        state.waitingForReply = false;
+        chatInput.blur();
+        guessModal.classList.add('open');
+      }
+
+      function submitGuess(guessedHuman) {
+        guessModal.classList.remove('open');
+        var correct = guessedHuman === state.isHuman;
+        state.lastGuessCorrect = correct;
+
+        state.stats.total += 1;
+        if (correct) {
+          state.stats.correct += 1;
+          state.stats.streak += 1;
+        } else {
+          state.stats.streak = 0;
+        }
+        saveStats();
+
+        var badge = document.getElementById('result-badge');
+        var headline = document.getElementById('result-headline');
+        var identity = document.getElementById('result-identity');
+        var clue = document.getElementById('result-clue');
+
+        badge.className = 'result-badge ' + (correct ? 'correct' : 'wrong');
+        badge.textContent = correct ? '你估中咗！' : '估錯咗少少！';
+        headline.textContent = correct ? '直覺超準 🔥' : '俾佢呃咗添 😅';
+        identity.innerHTML = state.isHuman
+          ? '呢位來自 ' + REGIONS[state.partnerRegion].label + ' 嘅對象其實係 <strong>真人 👤</strong>'
+          : '呢位來自 ' + REGIONS[state.partnerRegion].label + ' 嘅對象其實係 <strong>AI 機器人 🤖</strong>';
+        clue.textContent = state.persona.clue;
+
+        state.globalAvg = state.isHuman ? randBetween(55, 63) : randBetween(60, 69);
+        document.getElementById('global-rate-text').textContent = state.globalAvg + '%';
+
+        var acc = state.stats.total
+          ? Math.round((state.stats.correct / state.stats.total) * 100)
+          : 0;
+        document.getElementById('stat-total').textContent = state.stats.total;
+        document.getElementById('stat-acc').textContent = acc + '%';
+        document.getElementById('stat-streak').textContent = state.stats.streak;
+
+        var bar = document.getElementById('global-rate-bar');
+        bar.style.width = '0%';
+        resultModal.classList.add('open');
+        requestAnimationFrame(function () {
+          setTimeout(function () {
+            bar.style.width = state.globalAvg + '%';
+          }, 60);
+        });
+      }
+
+      function continueChatting() {
+        resultModal.classList.remove('open');
+        state.freeChatMode = true;
+        timerPill.style.display = 'none';
+        turnPill.style.display = 'none';
+        freeModeBadge.classList.add('active');
+        btnEarlyGuess.style.display = 'none';
+        btnNextPartnerTop.style.display = 'inline-block';
+
+        var actual = state.isHuman ? '真人' : 'AI 機器人';
+        appendSystemMsg('已進入自由傾計模式（無時限）｜對方身份：' + actual, 'free-banner');
+        chatInput.focus();
+      }
+
+      function shareResult() {
+        var acc = state.stats.total
+          ? Math.round((state.stats.correct / state.stats.total) * 100)
+          : 0;
+        var outcome = state.lastGuessCorrect ? '✅ 估中咗！' : '❌ 估錯咗！';
+        var actual = state.isHuman ? '真人' : 'AI 機器人';
+        var r = REGIONS[state.partnerRegion];
+        var shareText =
+          '《真人定AI？》2 分鐘圖靈測試\n' +
+          '對象地區：' + r.flag + ' ' + r.label + '\n' +
+          '今局：' + outcome + '（對方係' + actual + '）\n' +
+          '我嘅準確率：' + acc + '%｜連勝：' + state.stats.streak + '\n' +
+          '全球平均估中率：' + state.globalAvg + '%\n' +
+          '你分唔分得出？快啲開局試下！';
+
+        var textarea = document.createElement('textarea');
+        textarea.value = shareText;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製戰績，去 WhatsApp 貼上啦！');
+        } catch (err) {
+          showToast('複製失敗，請手動截圖分享');
+        }
+        document.body.removeChild(textarea);
+      }
+
+      // Bind Event Listeners
+      document.getElementById('btn-start').addEventListener('click', startMatching);
+      document.getElementById('btn-next-partner').addEventListener('click', startMatching);
+      btnNextPartnerTop.addEventListener('click', startMatching);
+      document.getElementById('btn-continue-chat').addEventListener('click', continueChatting);
+      document.getElementById('btn-share').addEventListener('click', shareResult);
+
+      document.getElementById('btn-howto').addEventListener('click', function () {
+        howtoModal.classList.add('open');
+      });
+      document.getElementById('btn-close-howto').addEventListener('click', function () {
+        howtoModal.classList.remove('open');
+      });
+      howtoModal.addEventListener('click', function (e) {
+        if (e.target === howtoModal) {
+          howtoModal.classList.remove('open');
+        }
+      });
+
+      chatForm.addEventListener('submit', handleSend);
+      btnEarlyGuess.addEventListener('click', openGuessModal);
+      document.getElementById('btn-guess-human').addEventListener('click', function () {
+        submitGuess(true);
+      });
+      document.getElementById('btn-guess-ai').addEventListener('click', function () {
+        submitGuess(false);
+      });
+    });
+  </script>
+</body>
+</html>
