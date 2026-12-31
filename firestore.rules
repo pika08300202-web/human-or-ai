@@ -1,0 +1,128 @@
+rules_version = '2';
+
+// Assumed Data Model (Anonymous Global Matchmaking Game via Firebase Anonymous Auth):
+// - Collection rooms/{roomId}:
+//   - status: string ('waiting' | 'matched' | 'ended'), required
+//   - region: string ('hk' | 'tw' | 'jp' | 'us' | 'uk' | 'kr' | 'other'), required, immutable
+//   - hostId: string (1..64 chars, == request.auth.uid on create), required, immutable
+//   - hostRegion: string ('hk' | 'tw' | 'jp' | 'us' | 'uk' | 'kr' | 'other'), required, immutable
+//   - guestId: string (0..64 chars, '' on create, == request.auth.uid on waiting->matched, immutable once set), required
+//   - guestRegion: string ('' on create, valid region on waiting->matched, immutable once set), required
+//   - createdAt: int (positive timestamp ms), required, immutable
+//   - updatedAt: int (positive timestamp ms, >= createdAt), required
+// - Subcollection rooms/{roomId}/messages/{msgId}:
+//   - senderId: string (1..64 chars, == request.auth.uid, must match parent room hostId or guestId), required, immutable
+//   - text: string (1..200 chars), required, immutable
+//   - createdAt: int (positive timestamp ms), required, immutable
+//
+// Access Matrix:
+// - rooms/{roomId}:
+//   - get, list: authenticated user if room is 'waiting' OR caller is hostId/guestId
+//   - create: authenticated user with hostId == request.auth.uid and initial 'waiting' state
+//   - update: authenticated user claiming an open 'waiting' room as guestId == request.auth.uid,
+//             OR hostId/guestId ending a 'waiting'/'matched' room
+//   - delete: denied
+// - rooms/{roomId}/messages/{msgId}:
+//   - get, list: authenticated participant (hostId or guestId) of parent room only
+//   - create: authenticated participant (senderId == request.auth.uid) while parent room is 'matched'
+//   - update, delete: denied
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isValidRegion(r) {
+      return r is string && r in ['hk', 'tw', 'jp', 'us', 'uk', 'kr', 'other'];
+    }
+
+    function isValidRoomSchema(data) {
+      return data.keys().hasAll(['status', 'region', 'hostId', 'hostRegion', 'guestId', 'guestRegion', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['status', 'region', 'hostId', 'hostRegion', 'guestId', 'guestRegion', 'createdAt', 'updatedAt'])
+        && data.status is string && data.status in ['waiting', 'matched', 'ended']
+        && isValidRegion(data.region)
+        && data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 64
+        && isValidRegion(data.hostRegion)
+        && data.guestId is string && data.guestId.size() <= 64
+        && data.guestRegion is string && (data.guestRegion == '' || isValidRegion(data.guestRegion))
+        && data.createdAt is int && data.createdAt > 0
+        && data.updatedAt is int && data.updatedAt >= data.createdAt;
+    }
+
+    function isValidMessageSchema(data) {
+      return data.keys().hasAll(['senderId', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+        && data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 64
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 200
+        && data.createdAt is int && data.createdAt > 0;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isRoomParticipant(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId))
+        && (
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid
+          || get(/databases/$(database)/documents/rooms/$(roomId)).data.guestId == request.auth.uid
+        );
+    }
+
+    match /rooms/{roomId} {
+      allow get, list: if isAuthenticated()
+        && (
+          resource.data.status == 'waiting'
+          || resource.data.hostId == request.auth.uid
+          || resource.data.guestId == request.auth.uid
+        );
+
+      allow create: if isAuthenticated()
+        && isValidRoomSchema(request.resource.data)
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.guestId == ''
+        && request.resource.data.guestRegion == '';
+
+      allow update: if isAuthenticated()
+        && isValidRoomSchema(request.resource.data)
+        && areImmutableFieldsUnchanged(['region', 'hostId', 'hostRegion', 'createdAt'])
+        && (
+          (
+            resource.data.status == 'waiting'
+            && resource.data.guestId == ''
+            && request.resource.data.status == 'matched'
+            && request.resource.data.guestId == request.auth.uid
+            && request.resource.data.guestId != resource.data.hostId
+            && isValidRegion(request.resource.data.guestRegion)
+          )
+          ||
+          (
+            resource.data.status in ['waiting', 'matched']
+            && request.resource.data.status == 'ended'
+            && (request.auth.uid == resource.data.hostId || request.auth.uid == resource.data.guestId)
+            && areImmutableFieldsUnchanged(['guestId', 'guestRegion'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        allow get, list: if isAuthenticated() && isRoomParticipant(roomId);
+
+        allow create: if isAuthenticated()
+          && isValidMessageSchema(request.resource.data)
+          && request.resource.data.senderId == request.auth.uid
+          && isRoomParticipant(roomId)
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'matched';
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

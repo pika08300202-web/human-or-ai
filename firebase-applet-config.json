@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyD461ll_-DU65zmExgPF2Uf5wD1RCAqOUg",
+  "appId": "1:90221294899:web:1f485dfbd30bb53717ba46",
+  "authDomain": "proverbial-broker-jtpdm.firebaseapp.com",
+  "messagingSenderId": "90221294899",
+  "projectId": "proverbial-broker-jtpdm",
+  "projectNumber": "90221294899",
+  "storageBucket": "proverbial-broker-jtpdm.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "human-or-ai-db"
+}

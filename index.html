@@ -1505,13 +1505,27 @@
       }
 
       // Game Flow
+      function cleanupMultiplayer() {
+        if (state.mpUnsub) {
+          try { state.mpUnsub(); } catch (e) {}
+          state.mpUnsub = null;
+        }
+        if (state.roomId && window.__MP__) {
+          window.__MP__.leaveRoom(state.roomId);
+          state.roomId = null;
+        }
+        state.isLiveMultiplayer = false;
+      }
+
       function startMatching() {
         clearAllTimers();
+        cleanupMultiplayer();
         resultModal.classList.remove('open');
         guessModal.classList.remove('open');
         howtoModal.classList.remove('open');
 
         state.sessionId = (state.sessionId || 0) + 1;
+        var currentSession = state.sessionId;
         state.history = [];
 
         state.selectedRegion = regionSelect.value || 'random';
@@ -1524,8 +1538,6 @@
           ? '隨機全球'
           : REGIONS[state.selectedRegion].label;
 
-        state.isHuman = Math.random() < 0.5;
-        state.persona = DIALOGUE_DB[state.partnerRegion][state.isHuman ? 'human' : 'ai'];
         state.timeLeft = GAME_DURATION;
         state.exchanges = 0;
         state.waitingForReply = false;
@@ -1537,9 +1549,43 @@
         matchingSub.textContent = '掃描在線配對池中，請稍候';
         switchView('matching');
 
-        state.matchTimeoutId = setTimeout(function () {
+        var myRegion = state.selectedRegion === 'random' ? 'hk' : state.selectedRegion;
+
+        function startAiMatch() {
+          if (currentSession !== state.sessionId) return;
+          state.isLiveMultiplayer = false;
+          state.roomId = null;
+          state.isHuman = false;
+          state.persona = DIALOGUE_DB[state.partnerRegion].ai;
           enterChat();
-        }, randBetween(900, 1500));
+        }
+
+        if (window.__MP__ && typeof window.__MP__.findOrWaitForMatch === 'function') {
+          window.__MP__.findOrWaitForMatch(
+            state.selectedRegion,
+            myRegion,
+            5000,
+            function () { return currentSession !== state.sessionId; }
+          ).then(function (match) {
+            if (currentSession !== state.sessionId) return;
+            if (match && match.roomId) {
+              state.isLiveMultiplayer = true;
+              state.roomId = match.roomId;
+              state.isHuman = true;
+              if (match.partnerRegion && REGIONS[match.partnerRegion]) {
+                state.partnerRegion = match.partnerRegion;
+              }
+              state.persona = DIALOGUE_DB[state.partnerRegion].human;
+              enterChat();
+            } else {
+              startAiMatch();
+            }
+          }).catch(function () {
+            startAiMatch();
+          });
+        } else {
+          state.matchTimeoutId = setTimeout(startAiMatch, randBetween(900, 1500));
+        }
       }
 
       function enterChat() {
@@ -1563,7 +1609,16 @@
         appendSystemMsg('已配對來自 ' + r.flag + ' ' + r.label + ' 嘅匿名對象，2 分鐘開始！');
         startTimer();
 
-        if (Math.random() < 0.72) {
+        if (state.isLiveMultiplayer && state.roomId && window.__MP__) {
+          state.mpUnsub = window.__MP__.subscribeMessages(state.roomId, function (msgText) {
+            appendMessage(msgText, 'them');
+            state.exchanges += 1;
+            updateTurnDisplay();
+            if (!state.freeChatMode && state.exchanges >= MIN_EXCHANGES_EARLY_GUESS) {
+              btnEarlyGuess.disabled = false;
+            }
+          });
+        } else if (Math.random() < 0.72) {
           var opener = pickRandom(state.persona.openers);
           state.usedReplies.add(opener);
           scheduleReply(opener, randBetween(800, 1400), false, state.sessionId);
@@ -1584,6 +1639,11 @@
 
         appendMessage(text, 'me');
         chatInput.value = '';
+
+        if (state.isLiveMultiplayer && state.roomId && window.__MP__) {
+          window.__MP__.sendMessage(state.roomId, text).catch(function () {});
+          return;
+        }
 
         var historySnapshot = (state.history || []).slice();
         if (!state.history) state.history = [];
@@ -1761,6 +1821,177 @@
         submitGuess(false);
       });
     });
+  </script>
+
+  <!-- Firebase Firestore Real-Time Multiplayer Bridge -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+    import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      getDocs,
+      updateDoc,
+      query,
+      where,
+      orderBy,
+      limit,
+      onSnapshot,
+      runTransaction
+    } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD461ll_-DU65zmExgPF2Uf5wD1RCAqOUg",
+      authDomain: "proverbial-broker-jtpdm.firebaseapp.com",
+      projectId: "proverbial-broker-jtpdm",
+      storageBucket: "proverbial-broker-jtpdm.firebasestorage.app",
+      messagingSenderId: "90221294899",
+      appId: "1:90221294899:web:1f485dfbd30bb53717ba46"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, 'human-or-ai-db');
+
+    let authPromise = null;
+    async function ensureAuthUid() {
+      if (auth.currentUser && auth.currentUser.uid) return auth.currentUser.uid;
+      if (!authPromise) {
+        authPromise = signInAnonymously(auth).then((cred) => cred.user.uid);
+      }
+      return await authPromise;
+    }
+
+    window.__MP__ = {
+      async findOrWaitForMatch(selectedRegion, myRegion, waitMs, onAbortCheck) {
+        const playerId = await ensureAuthUid();
+        const now = Date.now();
+        const cutoff = now - 25000;
+        const roomsRef = collection(db, 'rooms');
+
+        // 1. Try to join an existing waiting room (single-field query, no composite index needed)
+        const q = query(roomsRef, where('status', '==', 'waiting'), limit(20));
+
+        const snap = await getDocs(q);
+        const candidates = snap.docs
+          .map((d) => ({ ref: d.ref, id: d.id, data: d.data() }))
+          .filter((item) => {
+            const data = item.data;
+            if (data.hostId === playerId) return false;
+            if (!data.createdAt || data.createdAt < cutoff) return false;
+            if (selectedRegion !== 'random' && data.region !== selectedRegion) return false;
+            return true;
+          })
+          .sort((a, b) => (b.data.createdAt || 0) - (a.data.createdAt || 0));
+
+        for (const item of candidates) {
+          try {
+            const claimed = await runTransaction(db, async (tx) => {
+              const fresh = await tx.get(item.ref);
+              if (!fresh.exists()) return null;
+              const fdata = fresh.data();
+              if (fdata.status !== 'waiting' || fdata.guestId !== '') return null;
+              tx.update(item.ref, {
+                status: 'matched',
+                guestId: playerId,
+                guestRegion: myRegion,
+                updatedAt: Date.now()
+              });
+              return { roomId: item.id, partnerRegion: fdata.hostRegion || fdata.region || myRegion };
+            });
+            if (claimed) return claimed;
+          } catch (e) {
+            // Someone else claimed it first; try next
+          }
+        }
+
+        // 2. Otherwise create a waiting room and wait up to waitMs for another player
+        const roomDocRef = await addDoc(roomsRef, {
+          status: 'waiting',
+          region: myRegion,
+          hostId: playerId,
+          hostRegion: myRegion,
+          guestId: '',
+          guestRegion: '',
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        });
+
+        return await new Promise((resolve) => {
+          let settled = false;
+          let unsub = null;
+          const finish = (result) => {
+            if (settled) return;
+            settled = true;
+            if (unsub) unsub();
+            resolve(result);
+          };
+
+          const timer = setTimeout(async () => {
+            if (settled) return;
+            try {
+              await updateDoc(roomDocRef, { status: 'ended', updatedAt: Date.now() });
+            } catch (e) {}
+            finish(null);
+          }, waitMs);
+
+          unsub = onSnapshot(roomDocRef, (docSnap) => {
+            if (onAbortCheck && onAbortCheck()) {
+              clearTimeout(timer);
+              updateDoc(roomDocRef, { status: 'ended', updatedAt: Date.now() }).catch(() => {});
+              finish(null);
+              return;
+            }
+            if (!docSnap.exists()) return;
+            const d = docSnap.data();
+            if (d.status === 'matched' && d.guestId && d.guestId !== playerId) {
+              clearTimeout(timer);
+              finish({ roomId: roomDocRef.id, partnerRegion: d.guestRegion || d.region || myRegion });
+            }
+          }, () => {
+            clearTimeout(timer);
+            finish(null);
+          });
+        });
+      },
+
+      subscribeMessages(roomId, onPartnerMessage) {
+        const myUid = auth.currentUser ? auth.currentUser.uid : '';
+        const msgsRef = collection(db, 'rooms', roomId, 'messages');
+        const q = query(msgsRef, orderBy('createdAt', 'asc'));
+        const seen = new Set();
+        return onSnapshot(q, (snap) => {
+          snap.docChanges().forEach((change) => {
+            if (change.type !== 'added') return;
+            if (seen.has(change.doc.id)) return;
+            seen.add(change.doc.id);
+            const data = change.doc.data();
+            if (data.senderId !== myUid && typeof data.text === 'string') {
+              onPartnerMessage(data.text);
+            }
+          });
+        });
+      },
+
+      async sendMessage(roomId, text) {
+        const myUid = await ensureAuthUid();
+        const msgsRef = collection(db, 'rooms', roomId, 'messages');
+        await addDoc(msgsRef, {
+          senderId: myUid,
+          text: text.slice(0, 200),
+          createdAt: Date.now()
+        });
+      },
+
+      async leaveRoom(roomId) {
+        if (!roomId) return;
+        try {
+          await updateDoc(doc(db, 'rooms', roomId), { status: 'ended', updatedAt: Date.now() });
+        } catch (e) {}
+      }
+    };
   </script>
 </body>
 </html>
