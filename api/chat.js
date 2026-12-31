@@ -294,7 +294,23 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const { region = 'hk', isHuman = true, freeChatMode = false, history = [], message = '' } = body;
+    const { action = 'chat', region = 'hk', isHuman = true, freeChatMode = false, history = [], message = '', text = '' } = body;
+
+    if (action === 'translate') {
+      const sourceText = String(text || message || '').trim();
+      if (!sourceText) {
+        return res.status(400).json({ error: 'Missing text to translate' });
+      }
+      const translatePrompt =
+        'Translate the following chat message into natural Traditional Chinese (Hong Kong Cantonese/written Chinese style). Output ONLY the translated text with no quotes, no explanation, and no extra commentary.';
+      const tResult = geminiKey
+        ? await callGeminiInteractions(geminiKey, translatePrompt, [], sourceText)
+        : await callOpenRouter(openRouterKey, translatePrompt, [], sourceText, false);
+      if (tResult.status !== 200) {
+        return res.status(tResult.status).json({ error: tResult.error, detail: tResult.detail });
+      }
+      return res.status(200).json({ translation: tResult.reply });
+    }
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Missing message' });
