@@ -1912,10 +1912,20 @@
               btnEarlyGuess.disabled = false;
             }
           });
-        } else if (Math.random() < 0.72) {
-          var opener = pickRandom(state.persona.openers);
+        } else if (Math.random() < 0.35) {
+          var casualOpeners = {
+            hk: ['hi', 'yo', '哈囉', 'hey', '喂'],
+            tw: ['hi', '嗨', '安安', '哈囉'],
+            jp: ['hi', 'yo', 'hey', 'こんにちは'],
+            us: ['hey', 'yo', 'hi', 'sup'],
+            uk: ['hey', 'alright', 'hi', 'yo'],
+            kr: ['hi', 'hey', '안녕', 'yo'],
+            other: ['hi', 'hey', 'yo']
+          };
+          var openerPool = casualOpeners[state.partnerRegion] || casualOpeners.other;
+          var opener = pickRandom(openerPool);
           state.usedReplies.add(opener);
-          scheduleReply(opener, randBetween(800, 1400), false, state.sessionId);
+          scheduleReply(opener, randBetween(1500, 3200), false, state.sessionId);
         }
         chatInput.focus();
       }
