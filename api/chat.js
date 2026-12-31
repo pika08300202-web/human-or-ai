@@ -100,7 +100,7 @@ function collectText(node, out) {
 function extractInteractionText(data) {
   if (!data || typeof data !== 'object') return '';
   const texts = [];
-  const candidateKeys = ['outputs', 'output', 'response', 'result', 'candidates', 'messages', 'turns', 'content', 'text'];
+  const candidateKeys = ['steps', 'outputs', 'output', 'response', 'result', 'candidates', 'messages', 'turns', 'content', 'text'];
   for (const key of candidateKeys) {
     if (data[key] !== undefined) {
       collectText(data[key], texts);
