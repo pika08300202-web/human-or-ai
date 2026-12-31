@@ -101,6 +101,58 @@ function extractInteractionText(data) {
 }
 
 async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, message) {
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+  // 1. Try standard fast generateContent endpoint first (~0.5-1.5s)
+  const contents = recentHistory.map((m) => ({
+    role: m.role === 'model' ? 'model' : 'user',
+    parts: [{ text: m.text.slice(0, 300) }]
+  }));
+  contents.push({
+    role: 'user',
+    parts: [{ text: message.slice(0, 300) }]
+  });
+
+  const controller1 = new AbortController();
+  const timer1 = setTimeout(() => controller1.abort(), 12000);
+  try {
+    const res1 = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: {
+            temperature: 0.9,
+            maxOutputTokens: 120,
+            thinkingConfig: { thinkingBudget: 0 }
+          }
+        }),
+        signal: controller1.signal
+      }
+    );
+    clearTimeout(timer1);
+    if (res1.ok) {
+      const data1 = await res1.json();
+      const reply1 = extractInteractionText(data1).replace(/^You:\s*/i, '').trim();
+      if (reply1) return { status: 200, reply: reply1 };
+    } else {
+      const err1 = await res1.text();
+      // If auth/quota error, return immediately instead of retrying
+      if (res1.status === 401 || res1.status === 403 || res1.status === 429) {
+        return { status: res1.status, error: 'Upstream Gemini error', detail: err1.slice(0, 300) };
+      }
+    }
+  } catch (err) {
+    clearTimeout(timer1);
+  }
+
+  // 2. Fallback to /v1beta/interactions
   const transcriptLines = [];
   for (const m of recentHistory) {
     const speaker = m.role === 'model' ? 'You' : 'Stranger';
@@ -110,10 +162,8 @@ async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, messa
   transcriptLines.push('You:');
 
   const combinedInput = `${systemPrompt}\n\nConversation so far:\n${transcriptLines.join('\n')}`;
-  const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const controller2 = new AbortController();
+  const timer2 = setTimeout(() => controller2.abort(), 12000);
 
   let upstream;
   try {
@@ -127,13 +177,13 @@ async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, messa
         model,
         input: combinedInput
       }),
-      signal: controller.signal
+      signal: controller2.signal
     });
   } catch (err) {
-    clearTimeout(timer);
+    clearTimeout(timer2);
     return { status: 504, error: 'Upstream Gemini timeout' };
   }
-  clearTimeout(timer);
+  clearTimeout(timer2);
 
   if (!upstream.ok) {
     const errText = await upstream.text();
