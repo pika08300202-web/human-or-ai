@@ -1,5 +1,6 @@
 // Vercel Serverless Function: /api/chat
-// Uses Google Gemini API (free tier via Google AI Studio) with zero npm dependencies.
+// Supports OpenRouter (works in Hong Kong, free models via openrouter/free)
+// and Google Gemini API as fallback. Zero npm dependencies.
 
 const REGION_PROFILES = {
   hk: {
@@ -72,14 +73,109 @@ function buildSystemPrompt(region, isHuman, freeChatMode) {
   ].join('\n');
 }
 
+async function callOpenRouter(apiKey, systemPrompt, recentHistory, message, isHuman) {
+  const messages = [{ role: 'system', content: systemPrompt }];
+  for (const m of recentHistory) {
+    messages.push({
+      role: m.role === 'model' ? 'assistant' : 'user',
+      content: m.text.slice(0, 300)
+    });
+  }
+  messages.push({ role: 'user', content: message.slice(0, 300) });
+
+  const model = process.env.OPENROUTER_MODEL || 'openrouter/free';
+  const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      'HTTP-Referer': 'https://human-or-ai-lake.vercel.app',
+      'X-Title': 'Human or AI Turing Test'
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: isHuman ? 1.05 : 0.75,
+      max_tokens: 120
+    })
+  });
+
+  if (!upstream.ok) {
+    const errText = await upstream.text();
+    return { status: upstream.status, error: 'Upstream OpenRouter error', detail: errText.slice(0, 200) };
+  }
+
+  const data = await upstream.json();
+  const reply =
+    data &&
+    data.choices &&
+    data.choices[0] &&
+    data.choices[0].message &&
+    typeof data.choices[0].message.content === 'string'
+      ? data.choices[0].message.content.trim()
+      : '';
+
+  if (!reply) {
+    return { status: 502, error: 'Empty reply from OpenRouter' };
+  }
+  return { status: 200, reply };
+}
+
+async function callGemini(apiKey, systemPrompt, recentHistory, message, isHuman) {
+  const contents = recentHistory.map((m) => ({
+    role: m.role,
+    parts: [{ text: m.text.slice(0, 300) }]
+  }));
+  contents.push({
+    role: 'user',
+    parts: [{ text: message.slice(0, 300) }]
+  });
+
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const upstream = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: isHuman ? 1.05 : 0.75,
+        maxOutputTokens: 120
+      }
+    })
+  });
+
+  if (!upstream.ok) {
+    const errText = await upstream.text();
+    return { status: upstream.status, error: 'Upstream Gemini error', detail: errText.slice(0, 200) };
+  }
+
+  const data = await upstream.json();
+  const reply =
+    data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
+
+  if (!reply) {
+    return { status: 502, error: 'Empty reply from Gemini' };
+  }
+  return { status: 200, reply };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(503).json({ error: 'GEMINI_API_KEY is not configured' });
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!openRouterKey && !geminiKey) {
+    return res.status(503).json({ error: 'No AI API key configured' });
   }
 
   try {
@@ -90,56 +186,20 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Missing message' });
     }
 
-    const recentHistory = Array.isArray(history) ? history.slice(-16) : [];
-    const contents = recentHistory
-      .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'model'))
-      .map((m) => ({
-        role: m.role,
-        parts: [{ text: m.text.slice(0, 300) }]
-      }));
+    const recentHistory = (Array.isArray(history) ? history.slice(-16) : []).filter(
+      (m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'model')
+    );
 
-    contents.push({
-      role: 'user',
-      parts: [{ text: message.slice(0, 300) }]
-    });
+    const systemPrompt = buildSystemPrompt(region, Boolean(isHuman), Boolean(freeChatMode));
+    const result = openRouterKey
+      ? await callOpenRouter(openRouterKey, systemPrompt, recentHistory, message, Boolean(isHuman))
+      : await callGemini(geminiKey, systemPrompt, recentHistory, message, Boolean(isHuman));
 
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const upstream = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildSystemPrompt(region, Boolean(isHuman), Boolean(freeChatMode)) }]
-        },
-        contents,
-        generationConfig: {
-          temperature: isHuman ? 1.05 : 0.75,
-          maxOutputTokens: 120
-        }
-      })
-    });
-
-    if (!upstream.ok) {
-      const errText = await upstream.text();
-      return res.status(upstream.status).json({ error: 'Upstream Gemini error', detail: errText.slice(0, 200) });
+    if (result.status !== 200) {
+      return res.status(result.status).json({ error: result.error, detail: result.detail });
     }
 
-    const data = await upstream.json();
-    const reply =
-      data &&
-      data.candidates &&
-      data.candidates[0] &&
-      data.candidates[0].content &&
-      data.candidates[0].content.parts &&
-      data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
-
-    if (!reply) {
-      return res.status(502).json({ error: 'Empty reply from Gemini' });
-    }
-
-    return res.status(200).json({ reply });
+    return res.status(200).json({ reply: result.reply });
   } catch (err) {
     return res.status(500).json({ error: 'Internal server error' });
   }
