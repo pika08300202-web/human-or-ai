@@ -99,16 +99,13 @@ function collectText(node, out) {
 
 function extractInteractionText(data) {
   if (!data || typeof data !== 'object') return '';
-  if (Array.isArray(data.outputs)) {
-    const texts = [];
-    collectText(data.outputs, texts);
-    if (texts.length) return texts[texts.length - 1];
-  }
-  if (typeof data.output === 'string' && data.output.trim()) {
-    return data.output.trim();
-  }
-  if (data.candidates && data.candidates[0] && data.candidates[0].content && Array.isArray(data.candidates[0].content.parts)) {
-    return data.candidates[0].content.parts.map((p) => p.text || '').join('').trim();
+  const texts = [];
+  const candidateKeys = ['outputs', 'output', 'response', 'result', 'candidates', 'messages', 'turns', 'content', 'text'];
+  for (const key of candidateKeys) {
+    if (data[key] !== undefined) {
+      collectText(data[key], texts);
+      if (texts.length) return texts[texts.length - 1];
+    }
   }
   return '';
 }
@@ -207,7 +204,8 @@ async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, messa
   const reply = extractInteractionText(data).replace(/^You:\s*/i, '').trim();
 
   if (!reply) {
-    return { status: 502, error: 'Empty reply from Gemini', detail: JSON.stringify(data).slice(0, 300) };
+    const raw = JSON.stringify(data);
+    return { status: 502, error: 'Empty reply from Gemini', detail: 'keys=' + Object.keys(data).join(',') + ' | ' + raw.slice(-350) };
   }
   return { status: 200, reply };
 }
