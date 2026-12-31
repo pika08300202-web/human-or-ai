@@ -1657,7 +1657,7 @@
           chatMessages.scrollTop = chatMessages.scrollHeight;
 
           var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-          var fetchTimer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+          var fetchTimer = controller ? setTimeout(function () { controller.abort(); }, 20000) : null;
 
           fetch('/api/chat', {
             method: 'POST',

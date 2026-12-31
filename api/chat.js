@@ -113,7 +113,7 @@ async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, messa
   const model = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7500);
+  const timer = setTimeout(() => controller.abort(), 20000);
 
   let upstream;
   try {
@@ -137,14 +137,14 @@ async function callGeminiInteractions(apiKey, systemPrompt, recentHistory, messa
 
   if (!upstream.ok) {
     const errText = await upstream.text();
-    return { status: upstream.status, error: 'Upstream Gemini error', detail: errText.slice(0, 200) };
+    return { status: upstream.status, error: 'Upstream Gemini error', detail: errText.slice(0, 300) };
   }
 
   const data = await upstream.json();
   const reply = extractInteractionText(data).replace(/^You:\s*/i, '').trim();
 
   if (!reply) {
-    return { status: 502, error: 'Empty reply from Gemini' };
+    return { status: 502, error: 'Empty reply from Gemini', detail: JSON.stringify(data).slice(0, 300) };
   }
   return { status: 200, reply };
 }
@@ -198,12 +198,35 @@ async function callOpenRouter(apiKey, systemPrompt, recentHistory, message, isHu
 }
 
 module.exports = async function handler(req, res) {
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+
+  if (req.method === 'GET') {
+    if (!geminiKey && !openRouterKey) {
+      return res.status(200).json({
+        ok: false,
+        hasGeminiKey: false,
+        hasOpenRouterKey: false,
+        error: 'GEMINI_API_KEY is not set in Vercel Environment Variables'
+      });
+    }
+    const testResult = geminiKey
+      ? await callGeminiInteractions(geminiKey, 'Reply with 2 words.', [], 'Hi')
+      : await callOpenRouter(openRouterKey, 'Reply with 2 words.', [], 'Hi', false);
+    return res.status(200).json({
+      ok: testResult.status === 200,
+      provider: geminiKey ? 'gemini' : 'openrouter',
+      status: testResult.status,
+      reply: testResult.reply || null,
+      error: testResult.error || null,
+      detail: testResult.detail || null
+    });
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY;
-  const openRouterKey = process.env.OPENROUTER_API_KEY;
   if (!geminiKey && !openRouterKey) {
     return res.status(503).json({ error: 'No AI API key configured' });
   }
