@@ -1550,9 +1550,15 @@
         switchView('matching');
 
         var myRegion = state.selectedRegion === 'random' ? 'hk' : state.selectedRegion;
+        var entered = false;
 
         function startAiMatch() {
-          if (currentSession !== state.sessionId) return;
+          if (entered || currentSession !== state.sessionId) return;
+          entered = true;
+          if (state.matchTimeoutId) {
+            clearTimeout(state.matchTimeoutId);
+            state.matchTimeoutId = null;
+          }
           state.isLiveMultiplayer = false;
           state.roomId = null;
           state.isHuman = false;
@@ -1561,14 +1567,22 @@
         }
 
         if (window.__MP__ && typeof window.__MP__.findOrWaitForMatch === 'function') {
+          // Hard ceiling so the matching spinner can never hang
+          state.matchTimeoutId = setTimeout(startAiMatch, 5500);
+
           window.__MP__.findOrWaitForMatch(
             state.selectedRegion,
             myRegion,
-            5000,
-            function () { return currentSession !== state.sessionId; }
+            4500,
+            function () { return entered || currentSession !== state.sessionId; }
           ).then(function (match) {
-            if (currentSession !== state.sessionId) return;
+            if (entered || currentSession !== state.sessionId) return;
             if (match && match.roomId) {
+              entered = true;
+              if (state.matchTimeoutId) {
+                clearTimeout(state.matchTimeoutId);
+                state.matchTimeoutId = null;
+              }
               state.isLiveMultiplayer = true;
               state.roomId = match.roomId;
               state.isHuman = true;
