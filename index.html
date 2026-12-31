@@ -863,7 +863,7 @@
         </li>
       </ul>
       <div class="sim-note">
-        註：此為單機網頁示範版（Local Simulation Mode），內建多地區真人與口語化 AI 角色庫及意圖分析引擎，即開即玩。
+        註：此版本已接駁 Gemini AI 對話引擎（支援多地區口語及即時上下文理解），若伺服器暫時繁忙會自動切換至備用對話庫。
       </div>
       <button id="btn-close-howto" type="button" class="btn btn-primary">明晒，開波！</button>
     </div>
@@ -1478,14 +1478,19 @@
         }, 1000);
       }
 
-      function scheduleReply(replyText, delayMs, countExchange) {
+      function scheduleReply(replyText, delayMs, countExchange, expectedSessionId) {
         state.waitingForReply = true;
         typingIndicator.classList.add('active');
         chatMessages.scrollTop = chatMessages.scrollHeight;
 
         state.replyTimeoutId = setTimeout(function () {
+          if (expectedSessionId !== undefined && expectedSessionId !== state.sessionId) {
+            return;
+          }
           typingIndicator.classList.remove('active');
           appendMessage(replyText, 'them');
+          if (!state.history) state.history = [];
+          state.history.push({ role: 'model', text: replyText });
           state.waitingForReply = false;
           state.replyTimeoutId = null;
 
@@ -1505,6 +1510,9 @@
         resultModal.classList.remove('open');
         guessModal.classList.remove('open');
         howtoModal.classList.remove('open');
+
+        state.sessionId = (state.sessionId || 0) + 1;
+        state.history = [];
 
         state.selectedRegion = regionSelect.value || 'random';
         var regionKeys = Object.keys(REGIONS);
@@ -1558,7 +1566,7 @@
         if (Math.random() < 0.72) {
           var opener = pickRandom(state.persona.openers);
           state.usedReplies.add(opener);
-          scheduleReply(opener, randBetween(800, 1400), false);
+          scheduleReply(opener, randBetween(800, 1400), false, state.sessionId);
         }
         chatInput.focus();
       }
@@ -1577,14 +1585,51 @@
         appendMessage(text, 'me');
         chatInput.value = '';
 
+        var historySnapshot = (state.history || []).slice();
+        if (!state.history) state.history = [];
+        state.history.push({ role: 'user', text: text });
+
         if (!state.waitingForReply) {
-          var analysis = analyzeMessage(text);
-          var reply = pickSmartReply(analysis);
-          var minD = state.persona.delay[0];
-          var maxD = state.persona.delay[1];
-          var lengthFactor = Math.min(1600, reply.length * 40);
-          var delayMs = Math.round(randBetween(minD, maxD) + lengthFactor * 0.4);
-          scheduleReply(reply, delayMs, true);
+          var currentSession = state.sessionId;
+          var startedAt = Date.now();
+          state.waitingForReply = true;
+          typingIndicator.classList.add('active');
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+
+          fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              region: state.partnerRegion,
+              isHuman: state.isHuman,
+              freeChatMode: state.freeChatMode,
+              history: historySnapshot,
+              message: text
+            })
+          })
+            .then(function (res) {
+              if (!res.ok) throw new Error('API ' + res.status);
+              return res.json();
+            })
+            .then(function (data) {
+              if (currentSession !== state.sessionId) return;
+              var reply = data && data.reply ? String(data.reply).trim() : '';
+              if (!reply) throw new Error('Empty reply');
+              var elapsed = Date.now() - startedAt;
+              var targetDelay = randBetween(750, 1450);
+              var remaining = Math.max(0, targetDelay - elapsed);
+              scheduleReply(reply, remaining, true, currentSession);
+            })
+            .catch(function () {
+              if (currentSession !== state.sessionId) return;
+              var analysis = analyzeMessage(text);
+              var reply = pickSmartReply(analysis);
+              var minD = state.persona.delay[0];
+              var maxD = state.persona.delay[1];
+              var lengthFactor = Math.min(1600, reply.length * 40);
+              var delayMs = Math.max(250, Math.round(randBetween(minD, maxD) + lengthFactor * 0.4) - (Date.now() - startedAt));
+              scheduleReply(reply, delayMs, true, currentSession);
+            });
         }
       }
 
