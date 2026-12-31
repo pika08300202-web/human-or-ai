@@ -837,20 +837,17 @@
   <div id="app">
     <!-- 1. Minimalist Cover Screen -->
     <section id="view-cover" class="view active">
-      <h1 class="cover-title">真人定AI？</h1>
-      <p class="cover-subtitle">2分鐘圖靈測試 · 靠直覺估對方係真人定 AI</p>
+      <h1 id="cover-title" class="cover-title">真人定AI？</h1>
+      <p id="cover-subtitle" class="cover-subtitle">2分鐘圖靈測試 · 靠直覺估對方係真人定 AI</p>
 
       <div class="region-selector-wrap">
-        <label for="region-select" class="region-label">選擇配對地區</label>
-        <select id="region-select" class="region-select">
-          <option value="random">🌍 隨機全球</option>
-          <option value="hk">🇭🇰 香港</option>
-          <option value="tw">🇹🇼 台灣</option>
-          <option value="jp">🇯🇵 日本</option>
-          <option value="us">🇺🇸 美國</option>
-          <option value="uk">🇬🇧 英國</option>
-          <option value="kr">🇰🇷 韓國</option>
-          <option value="other">🌐 其他</option>
+        <label for="lang-select" id="lang-label" class="region-label">語言 / Language</label>
+        <select id="lang-select" class="region-select">
+          <option value="zh-HK">🌐 繁體中文（香港 / 台灣）</option>
+          <option value="en">🌐 English</option>
+          <option value="ja">🌐 日本語</option>
+          <option value="ko">🌐 한국어</option>
+          <option value="zh-CN">🌐 简体中文</option>
         </select>
       </div>
 
@@ -1316,9 +1313,199 @@
         matching: document.getElementById('view-matching'),
         chat: document.getElementById('view-chat')
       };
-      var regionSelect = document.getElementById('region-select');
+      var langSelect = document.getElementById('lang-select');
       var matchingText = document.getElementById('matching-text');
       var matchingSub = document.getElementById('matching-sub');
+
+      var I18N = {
+        'zh-HK': {
+          title: '真人定AI？',
+          subtitle: '2分鐘圖靈測試 · 靠直覺估對方係真人定 AI',
+          start: '開始配對',
+          howto: '遊戲玩法',
+          matching: '正在為你配對對象...',
+          matchingSub: '優先搜尋你所在地區，若無則全球配對',
+          earlyGuess: '提早開估',
+          nextGame: '再玩一局',
+          backHome: '返回主頁',
+          freeMode: '自由傾計（無時限）',
+          typing: '對方正在輸入',
+          placeholder: '打句嘢試探下對方...',
+          translate: '🌐 翻譯',
+          translating: '翻譯中...',
+          hideTranslate: '🌐 隱藏翻譯',
+          translateFail: '🌐 翻譯失敗，再試',
+          guessTitle: '你覺得對方係？',
+          guessSub: '憑你嘅直覺落注，揭曉真相。',
+          guessHuman: '真人 👤',
+          guessAi: 'AI 機器人 🤖',
+          continueChat: '繼續同佢傾 💬',
+          share: '複製戰績',
+          turnSuffix: ' 回合',
+          howtoBtn: '明晒，開波！'
+        },
+        en: {
+          title: 'Human or AI?',
+          subtitle: '2-Minute Turing Test · Guess if they are real or AI',
+          start: 'Start Matching',
+          howto: 'How to Play',
+          matching: 'Finding a match for you...',
+          matchingSub: 'Prioritizing your region first, then global',
+          earlyGuess: 'Guess Now',
+          nextGame: 'Play Again',
+          backHome: 'Back to Home',
+          freeMode: 'Free Chat (No Limit)',
+          typing: 'Partner is typing',
+          placeholder: 'Type something to test them...',
+          translate: '🌐 Translate',
+          translating: 'Translating...',
+          hideTranslate: '🌐 Hide Translation',
+          translateFail: '🌐 Retry Translate',
+          guessTitle: 'Who do you think it is?',
+          guessSub: 'Trust your instinct and reveal the truth.',
+          guessHuman: 'Human 👤',
+          guessAi: 'AI Bot 🤖',
+          continueChat: 'Keep Chatting 💬',
+          share: 'Copy Result',
+          turnSuffix: ' turns',
+          howtoBtn: 'Got it, let’s go!'
+        },
+        ja: {
+          title: '人間かAIか？',
+          subtitle: '2分間のチューリングテスト · 相手は人間？AI？',
+          start: 'マッチング開始',
+          howto: '遊び方',
+          matching: '相手を探しています...',
+          matchingSub: 'あなたの地域を優先して検索中',
+          earlyGuess: '今すぐ予想',
+          nextGame: 'もう一度遊ぶ',
+          backHome: 'ホームに戻る',
+          freeMode: 'フリーチャット（無制限）',
+          typing: '相手が入力中',
+          placeholder: 'メッセージを送ってみよう...',
+          translate: '🌐 翻訳',
+          translating: '翻訳中...',
+          hideTranslate: '🌐 翻訳を隠す',
+          translateFail: '🌐 翻訳失敗・再試行',
+          guessTitle: '相手はどっち？',
+          guessSub: '直感を信じて予想しよう。',
+          guessHuman: '人間 👤',
+          guessAi: 'AI ボット 🤖',
+          continueChat: 'このまま話し続ける 💬',
+          share: '結果をコピー',
+          turnSuffix: ' ターン',
+          howtoBtn: 'わかった、スタート！'
+        },
+        ko: {
+          title: '사람일까 AI일까?',
+          subtitle: '2분 튜링 테스트 · 상대가 진짜 사람인지 맞혀보세요',
+          start: '매칭 시작',
+          howto: '게임 방법',
+          matching: '상대를 찾고 있어요...',
+          matchingSub: '내 지역 우선 매칭 후 글로벌 매칭',
+          earlyGuess: '바로 맞히기',
+          nextGame: '다시 하기',
+          backHome: '홈으로',
+          freeMode: '자유 채팅 (시간 제한 없음)',
+          typing: '상대방이 입력 중',
+          placeholder: '메시지를 보내 떠보세요...',
+          translate: '🌐 번역',
+          translating: '번역 중...',
+          hideTranslate: '🌐 번역 숨기기',
+          translateFail: '🌐 번역 실패, 다시 시도',
+          guessTitle: '상대는 누구일까요?',
+          guessSub: '직감을 믿고 선택해 보세요.',
+          guessHuman: '사람 👤',
+          guessAi: 'AI 봇 🤖',
+          continueChat: '계속 대화하기 💬',
+          share: '결과 복사',
+          turnSuffix: ' 턴',
+          howtoBtn: '알겠어요, 시작!'
+        },
+        'zh-CN': {
+          title: '真人还是AI？',
+          subtitle: '2分钟图灵测试 · 凭直觉猜对方是真人还是 AI',
+          start: '开始匹配',
+          howto: '游戏玩法',
+          matching: '正在为你匹配对象...',
+          matchingSub: '优先搜索你所在地区，若无则全球匹配',
+          earlyGuess: '提前猜',
+          nextGame: '再来一局',
+          backHome: '返回主页',
+          freeMode: '自由聊天（无时限）',
+          typing: '对方正在输入',
+          placeholder: '发句话试探一下对方...',
+          translate: '🌐 翻译',
+          translating: '翻译中...',
+          hideTranslate: '🌐 隐藏翻译',
+          translateFail: '🌐 翻译失败，重试',
+          guessTitle: '你觉得对方是？',
+          guessSub: '凭直觉下注，揭晓真相。',
+          guessHuman: '真人 👤',
+          guessAi: 'AI 机器人 🤖',
+          continueChat: '继续和TA聊 💬',
+          share: '复制战绩',
+          turnSuffix: ' 回合',
+          howtoBtn: '明白了，开局！'
+        }
+      };
+
+      function detectUserLang() {
+        var nav = (navigator.language || 'zh-HK').toLowerCase();
+        if (nav.indexOf('zh-cn') === 0 || nav.indexOf('zh-sg') === 0 || nav.indexOf('zh-hans') === 0) return 'zh-CN';
+        if (nav.indexOf('zh') === 0) return 'zh-HK';
+        if (nav.indexOf('ja') === 0) return 'ja';
+        if (nav.indexOf('ko') === 0) return 'ko';
+        return 'en';
+      }
+
+      function detectUserRegion() {
+        try {
+          var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          if (tz.indexOf('Hong_Kong') !== -1 || tz.indexOf('Macau') !== -1) return 'hk';
+          if (tz.indexOf('Taipei') !== -1) return 'tw';
+          if (tz.indexOf('Tokyo') !== -1) return 'jp';
+          if (tz.indexOf('Seoul') !== -1) return 'kr';
+          if (tz.indexOf('London') !== -1) return 'uk';
+          if (tz.indexOf('America/') === 0) return 'us';
+        } catch (e) {}
+        var nav = (navigator.language || '').toLowerCase();
+        if (nav.indexOf('zh-hk') === 0) return 'hk';
+        if (nav.indexOf('zh-tw') === 0) return 'tw';
+        if (nav.indexOf('ja') === 0) return 'jp';
+        if (nav.indexOf('ko') === 0) return 'kr';
+        if (nav.indexOf('en-gb') === 0) return 'uk';
+        if (nav.indexOf('en-us') === 0) return 'us';
+        return 'other';
+      }
+
+      function t(key) {
+        var dict = I18N[state.uiLang] || I18N['zh-HK'];
+        return dict[key] || I18N['zh-HK'][key] || key;
+      }
+
+      function applyUiLang(lang) {
+        state.uiLang = I18N[lang] ? lang : 'zh-HK';
+        if (langSelect) langSelect.value = state.uiLang;
+        document.getElementById('cover-title').textContent = t('title');
+        document.getElementById('cover-subtitle').textContent = t('subtitle');
+        document.getElementById('btn-start').textContent = t('start');
+        document.getElementById('btn-howto').textContent = t('howto');
+        document.getElementById('btn-early-guess').textContent = t('earlyGuess');
+        document.getElementById('btn-next-partner-top').textContent = t('nextGame');
+        document.getElementById('btn-next-partner').textContent = t('nextGame');
+        document.getElementById('btn-back-home').textContent = t('backHome');
+        document.getElementById('free-mode-badge').textContent = t('freeMode');
+        document.getElementById('chat-input').placeholder = t('placeholder');
+        document.querySelector('#typing-indicator span').textContent = t('typing');
+        document.querySelector('#guess-modal h2').textContent = t('guessTitle');
+        document.querySelector('#guess-modal p').textContent = t('guessSub');
+        document.getElementById('btn-guess-human').textContent = t('guessHuman');
+        document.getElementById('btn-guess-ai').textContent = t('guessAi');
+        document.getElementById('btn-continue-chat').textContent = t('continueChat');
+        document.getElementById('btn-share').textContent = t('share');
+        document.getElementById('btn-close-howto').textContent = t('howtoBtn');
+      }
       var partnerRegionPill = document.getElementById('partner-region-pill');
       var timerPill = document.getElementById('timer-pill');
       var turnPill = document.getElementById('turn-pill');
@@ -1409,7 +1596,7 @@
           var tBtn = document.createElement('button');
           tBtn.type = 'button';
           tBtn.className = 'translate-btn';
-          tBtn.textContent = '🌐 翻譯';
+          tBtn.textContent = t('translate');
           var tBox = null;
           tBtn.addEventListener('click', function () {
             if (tBox) {
@@ -1417,11 +1604,11 @@
               return;
             }
             tBtn.disabled = true;
-            tBtn.textContent = '翻譯中...';
+            tBtn.textContent = t('translating');
             fetch('/api/chat', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'translate', text: text })
+              body: JSON.stringify({ action: 'translate', text: text, targetLang: state.uiLang || 'zh-HK' })
             })
               .then(function (res) {
                 if (!res.ok) throw new Error('Translate failed');
@@ -1434,12 +1621,12 @@
                 tBox.className = 'msg-translation';
                 tBox.textContent = translated;
                 row.appendChild(tBox);
-                tBtn.textContent = '🌐 隱藏翻譯';
+                tBtn.textContent = t('hideTranslate');
                 tBtn.disabled = false;
                 chatMessages.scrollTop = chatMessages.scrollHeight;
               })
               .catch(function () {
-                tBtn.textContent = '🌐 翻譯失敗，再試';
+                tBtn.textContent = t('translateFail');
                 tBtn.disabled = false;
               });
           });
@@ -1626,15 +1813,11 @@
         var currentSession = state.sessionId;
         state.history = [];
 
-        state.selectedRegion = regionSelect.value || 'random';
+        var myRegion = detectUserRegion();
         var regionKeys = Object.keys(REGIONS);
-        state.partnerRegion = state.selectedRegion === 'random'
-          ? pickRandom(regionKeys)
-          : state.selectedRegion;
-
-        var chosenLabel = state.selectedRegion === 'random'
-          ? '隨機全球'
-          : REGIONS[state.selectedRegion].label;
+        state.selectedRegion = myRegion;
+        // Prioritize user's own region first (70% own region, 30% global if AI)
+        state.partnerRegion = Math.random() < 0.7 ? myRegion : pickRandom(regionKeys);
 
         state.timeLeft = GAME_DURATION;
         state.exchanges = 0;
@@ -1643,11 +1826,10 @@
         state.cooldownUntil = 0;
         state.usedReplies = new Set();
 
-        matchingText.textContent = '正在配對來自【' + chosenLabel + '】的對象...';
-        matchingSub.textContent = '掃描在線配對池中，請稍候';
+        matchingText.textContent = t('matching');
+        matchingSub.textContent = t('matchingSub');
         switchView('matching');
 
-        var myRegion = state.selectedRegion === 'random' ? 'hk' : state.selectedRegion;
         var entered = false;
 
         function startAiMatch() {
@@ -1932,6 +2114,12 @@
       document.getElementById('btn-share').addEventListener('click', shareResult);
       document.getElementById('btn-home-top').addEventListener('click', goHome);
       document.getElementById('btn-back-home').addEventListener('click', goHome);
+      if (langSelect) {
+        langSelect.addEventListener('change', function () {
+          applyUiLang(langSelect.value);
+        });
+      }
+      applyUiLang(detectUserLang());
 
       document.getElementById('btn-howto').addEventListener('click', function () {
         howtoModal.classList.add('open');
@@ -2014,10 +2202,14 @@
             const data = item.data;
             if (data.hostId === playerId) return false;
             if (!data.createdAt || data.createdAt < cutoff) return false;
-            if (selectedRegion !== 'random' && data.region !== selectedRegion) return false;
             return true;
           })
-          .sort((a, b) => (b.data.createdAt || 0) - (a.data.createdAt || 0));
+          .sort((a, b) => {
+            const aLocal = a.data.region === myRegion ? 1 : 0;
+            const bLocal = b.data.region === myRegion ? 1 : 0;
+            if (aLocal !== bLocal) return bLocal - aLocal;
+            return (b.data.createdAt || 0) - (a.data.createdAt || 0);
+          });
 
         for (const item of candidates) {
           try {

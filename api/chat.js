@@ -294,15 +294,22 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-    const { action = 'chat', region = 'hk', isHuman = true, freeChatMode = false, history = [], message = '', text = '' } = body;
+    const { action = 'chat', region = 'hk', isHuman = true, freeChatMode = false, history = [], message = '', text = '', targetLang = 'zh-HK' } = body;
 
     if (action === 'translate') {
       const sourceText = String(text || message || '').trim();
       if (!sourceText) {
         return res.status(400).json({ error: 'Missing text to translate' });
       }
-      const translatePrompt =
-        'Translate the following chat message into natural Traditional Chinese (Hong Kong Cantonese/written Chinese style). Output ONLY the translated text with no quotes, no explanation, and no extra commentary.';
+      const langNames = {
+        'zh-HK': 'natural Traditional Chinese (Hong Kong style)',
+        'zh-CN': 'natural Simplified Chinese',
+        en: 'natural conversational English',
+        ja: 'natural conversational Japanese',
+        ko: 'natural conversational Korean'
+      };
+      const targetName = langNames[targetLang] || langNames['zh-HK'];
+      const translatePrompt = `Translate the following chat message into ${targetName}. Output ONLY the translated text with no quotes, no explanation, and no extra commentary.`;
       const tResult = geminiKey
         ? await callGeminiInteractions(geminiKey, translatePrompt, [], sourceText)
         : await callOpenRouter(openRouterKey, translatePrompt, [], sourceText, false);
