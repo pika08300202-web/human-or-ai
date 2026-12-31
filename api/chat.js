@@ -74,21 +74,34 @@ function buildSystemPrompt(region, isHuman, freeChatMode) {
   ].join('\n');
 }
 
+function collectText(node, out) {
+  if (!node) return;
+  if (typeof node === 'string') {
+    if (node.trim()) out.push(node.trim());
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) collectText(item, out);
+    return;
+  }
+  if (typeof node === 'object') {
+    if (node.type === 'thought' || node.thought === true) return;
+    if (typeof node.text === 'string' && node.text.trim()) {
+      out.push(node.text.trim());
+      return;
+    }
+    if (node.content !== undefined) collectText(node.content, out);
+    if (node.parts !== undefined) collectText(node.parts, out);
+    if (node.message !== undefined) collectText(node.message, out);
+    if (node.delta !== undefined) collectText(node.delta, out);
+  }
+}
+
 function extractInteractionText(data) {
   if (!data || typeof data !== 'object') return '';
   if (Array.isArray(data.outputs)) {
     const texts = [];
-    for (const out of data.outputs) {
-      if (out && typeof out.text === 'string' && out.text.trim()) {
-        texts.push(out.text.trim());
-      } else if (out && Array.isArray(out.parts)) {
-        for (const p of out.parts) {
-          if (p && typeof p.text === 'string' && p.text.trim()) {
-            texts.push(p.text.trim());
-          }
-        }
-      }
-    }
+    collectText(data.outputs, texts);
     if (texts.length) return texts[texts.length - 1];
   }
   if (typeof data.output === 'string' && data.output.trim()) {
